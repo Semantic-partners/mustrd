@@ -30,7 +30,7 @@ from rdflib import Graph, URIRef, RDF, RDFS
 from mustrd.ontology import (
     CLASS_TYPES, PROPERTY_TYPES,
     wk_qname, is_domain_term, namespace, slug,
-    declared_terms, metadata_terms, query_uris, abox_terms, shortener,
+    declared_terms, defined_terms, metadata_terms, query_uris, abox_terms, shortener,
     expand_ontology_files,
 )
 
@@ -286,14 +286,18 @@ def _build_term_records(declared, used_data, used_query, cq_used_data,
     return records
 
 
-def _build_undeclared(referenced_data, referenced_query, declared, declared_set, spec_refs, short):
+def _build_undeclared(referenced_data, referenced_query, declared, declared_set, spec_refs, short,
+                      defined=frozenset()):
     """Terms a CQ references (in data or SPARQL) that fall in a declared ontology's
     namespace but are not themselves declared — likely typos or missing
-    definitions. External vocabularies (other namespaces) are ignored. Each is
-    tagged with where it was referenced and which CQs reference it."""
+    definitions. External vocabularies (other namespaces) are ignored, and so are
+    terms the ontology defines without declaring them a class or property, such as
+    named individuals (`defined`). Each is tagged with where it was referenced and
+    which CQs reference it."""
     ontology_namespaces = {namespace(t) for t in declared}
     iris = [t for t in (referenced_data | referenced_query)
-            if t not in declared_set and namespace(t) in ontology_namespaces]
+            if t not in declared_set and t not in defined
+            and namespace(t) in ontology_namespaces]
     undeclared = []
     for t in sorted(iris, key=short):
         refs = [{"name": name, "uri": uri, "source_file": str(src) if src else None,
@@ -436,8 +440,9 @@ def compute_coverage(specs: List[dict], ontology: Optional[Graph] = None,
     # per-test cov:Exercise records.
     test_refs = _usage_by_term(specs, declared_set)
     reads_store = {s["uri"] for s in specs if s.get("uri") and s.get("given") is None}
+    defined = defined_terms(ontology) if ontology is not None else frozenset()
     undeclared = _build_undeclared(referenced_data, referenced_query, declared,
-                                   declared_set, spec_refs, short)
+                                   declared_set, spec_refs, short, defined)
 
     denominator = len(declared) - len(schema_only)  # schema-only terms excluded
     covered = sum(1 for t in declared if t in used_data)
