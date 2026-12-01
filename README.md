@@ -423,8 +423,9 @@ pytest --mustrd --config=config.ttl --cq --md=report.md       # + competency que
 ### Specs written in pytest
 
 A spec can also be a plain pytest test, using the `mustrd_spec` fixture. Its test
-data is inline Turtle, its query runs on that data, and its competency question is
-linked with `mustrd_spec.cq(...)` instead of a `cq:CompetencyQuestion` node:
+data is inline Turtle or an rdflib `Graph`, its query runs on that data, and its
+competency question is linked with `mustrd_spec.cq(...)` instead of a
+`cq:CompetencyQuestion` node:
 
 ```python
 # conftest.py: the prefixes for the Turtle in mustrd_spec.given(...)
