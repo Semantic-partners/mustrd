@@ -12,6 +12,8 @@ The test runs once, in the normal pytest run. With --mustrd, the plugin counts i
 query towards the ontology coverage report, but only when the test passes, and lists its
 competency question in the report. Without --mustrd, it is a plain pytest test.
 
+mustrd_spec.given(...) also takes an rdflib Graph instead of Turtle.
+
 Prefixes for the Turtle and the SPARQL come from the `mustrd_spec_prefixes` fixture. Override it in
 your conftest.py:
 
@@ -39,9 +41,12 @@ class Spec:
         so the question is listed (as failing) even when a later step fails."""
         self.record.competency_questions[cq_id] = question
 
-    def given(self, turtle: str) -> None:
-        """Set the test data, written in Turtle."""
-        self.data = Graph().parse(data=self.prefixes + textwrap.dedent(turtle), format="turtle")
+    def given(self, data: str | Graph) -> None:
+        """Set the test data: Turtle, or an rdflib Graph. A Graph is copied, with the prefixes
+        its data uses, so changing it later does not change the test data."""
+        if isinstance(data, Graph):
+            data = data.serialize(format="turtle")
+        self.data = Graph().parse(data=self.prefixes + textwrap.dedent(data), format="turtle")
         self.record.given = self.data
 
     def when(self, sparql: str):
