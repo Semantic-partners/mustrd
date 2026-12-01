@@ -42,14 +42,11 @@ class Spec:
         self.record.competency_questions[cq_id] = question
 
     def given(self, data: str | Graph) -> None:
-        """Set the test data: Turtle, or an rdflib Graph. A Graph is copied, with its prefixes,
-        so changing it later does not change the test data."""
-        turtle = textwrap.dedent(data) if isinstance(data, str) else ""
-        self.data = Graph().parse(data=self.prefixes + turtle, format="turtle")
+        """Set the test data: Turtle, or an rdflib Graph. A Graph is copied, with the prefixes
+        its data uses, so changing it later does not change the test data."""
         if isinstance(data, Graph):
-            for prefix, namespace in data.namespaces():
-                self.data.bind(prefix, namespace)
-            self.data += data
+            data = data.serialize(format="turtle")
+        self.data = Graph().parse(data=self.prefixes + textwrap.dedent(data), format="turtle")
         self.record.given = self.data
 
     def when(self, sparql: str):
