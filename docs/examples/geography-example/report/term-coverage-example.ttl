@@ -14,153 +14,171 @@
     must:specSourceFile "specs/duplicate-competency-questions.mustrd.ttl" .
 
 <http://example.org/place/example/populationOfRotterdamCQ> a cq:CompetencyQuestion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cq:question "What is the population of Rotterdam?" ;
     cov:sourceFile "specs/population-of-rotterdam.mustrd.ttl" .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/assertion/duplicate/example/continentOfRotterdamCQ> a cov:Assertion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/assertion/duplicate/example/continentOfRotterdamCQ> a cov:Assertion ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:duplicateOf <http://example.org/place/example/continentOfRotterdamCQCopy> ;
     cov:onCompetencyQuestion <http://example.org/place/example/continentOfRotterdamCQ> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/assertion/duplicate/example/continentOfRotterdamCQCopy> a cov:Assertion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/assertion/duplicate/example/continentOfRotterdamCQCopy> a cov:Assertion ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:duplicateOf <http://example.org/place/example/continentOfRotterdamCQ> ;
     cov:onCompetencyQuestion <http://example.org/place/example/continentOfRotterdamCQCopy> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/assertion/example/countryOfRotterdamCQ/countryOfRotterdam> a cov:Assertion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/assertion/example/countryOfRotterdamCQ/countryOfRotterdam> a cov:Assertion ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:onCompetencyQuestion <http://example.org/place/example/countryOfRotterdamCQ> ;
     cov:onTest <http://example.org/place/example/countryOfRotterdam> ;
     cov:outcome cov:Passed .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/assertion/example/divisionAndCountryOfRotterdamCQ/divisionAndCountryOfRotterdam> a cov:Assertion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/assertion/example/divisionAndCountryOfRotterdamCQ/divisionAndCountryOfRotterdam> a cov:Assertion ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:onCompetencyQuestion <http://example.org/place/example/divisionAndCountryOfRotterdamCQ> ;
     cov:onTest <http://example.org/place/example/divisionAndCountryOfRotterdam> ;
     cov:outcome cov:Passed ;
     cov:requiresOntology <http://example.org/place#> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/assertion/example/mayorOfRotterdamCQ/mayorOfRotterdam> a cov:Assertion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/assertion/example/mayorOfRotterdamCQ/mayorOfRotterdam> a cov:Assertion ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:onCompetencyQuestion <http://example.org/place/example/mayorOfRotterdamCQ> ;
     cov:onTest <http://example.org/place/example/mayorOfRotterdam> ;
     cov:outcome cov:Passed .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/tbox-in-data/example/divisionAndCountryOfRotterdam> a cov:QualityIssue ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/tbox-in-data/example/divisionAndCountryOfRotterdam> a cov:QualityIssue ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:aboutTest <http://example.org/place/example/divisionAndCountryOfRotterdam> ;
     cov:detail "place:Province a owl:Class",
         "place:Province rdfs:subClassOf place:AdministrativeDivision" ;
     cov:issueType cov:TBoxInTestData .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/governance/appointedOn> a cov:QualityIssue ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/governance/appointedOn> a cov:QualityIssue ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:aboutTerm <http://example.org/governance#appointedOn> ;
     cov:aboutTest <http://example.org/place/example/mayorOfRotterdam> ;
     cov:issueType cov:UsedButNotDeclared ;
-    cov:reference <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/governance/appointedOn/by/example/mayorOfRotterdam> .
+    cov:reference <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/governance/appointedOn/by/example/mayorOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/place/hasEconomicArea> a cov:QualityIssue ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/place/hasEconomicArea> a cov:QualityIssue ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:aboutTerm <http://example.org/place#hasEconomicArea> ;
     cov:aboutTest <http://example.org/place/example/countryOfRotterdam> ;
     cov:issueType cov:UsedButNotDeclared ;
-    cov:reference <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/place/hasEconomicArea/by/example/countryOfRotterdam> .
+    cov:reference <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/place/hasEconomicArea/by/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/measurement/termCoverageByCompetencyQuestions> a dqv:QualityMeasurement ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/measurement/competencyQuestionsVerified> a dqv:QualityMeasurement ;
+    dqv:computedOn <http://example.org/governance#>,
+        <http://example.org/governance/1.0.0>,
+        <http://example.org/place#>,
+        <http://example.org/place/1.0.0> ;
+    dqv:isMeasurementOf cov:competencyQuestionsVerified ;
+    dqv:value 0.5 ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> .
+
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/measurement/ontologyFit> a dqv:QualityMeasurement ;
+    dqv:computedOn <http://example.org/governance#>,
+        <http://example.org/governance/1.0.0>,
+        <http://example.org/place#>,
+        <http://example.org/place/1.0.0> ;
+    dqv:isMeasurementOf cov:ontologyFit ;
+    dqv:value 0.6236 ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> .
+
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/measurement/termCoverageByCompetencyQuestions> a dqv:QualityMeasurement ;
     dqv:computedOn <http://example.org/governance#>,
         <http://example.org/governance/1.0.0>,
         <http://example.org/place#>,
         <http://example.org/place/1.0.0> ;
     dqv:isMeasurementOf cov:termCoverageByCompetencyQuestions ;
     dqv:value 0.7778 ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> .
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/measurement/termCoverageByQueries> a dqv:QualityMeasurement ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/measurement/termCoverageByQueries> a dqv:QualityMeasurement ;
     dqv:computedOn <http://example.org/governance#>,
         <http://example.org/governance/1.0.0>,
         <http://example.org/place#>,
         <http://example.org/place/1.0.0> ;
     dqv:isMeasurementOf cov:termCoverageByQueries ;
     dqv:value 0.7778 ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> .
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/measurement/termCoverageByTests> a dqv:QualityMeasurement ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/measurement/termCoverageByTests> a dqv:QualityMeasurement ;
     dqv:computedOn <http://example.org/governance#>,
         <http://example.org/governance/1.0.0>,
         <http://example.org/place#>,
         <http://example.org/place/1.0.0> ;
     dqv:isMeasurementOf cov:termCoverageByTests ;
     dqv:value 0.8889 ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> .
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.Mayor> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.Mayor> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.Mayor/by/example/mayorOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.Mayor/by/example/mayorOfRotterdam> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/governance#Mayor> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.governs> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.governs> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.governs/by/example/mayorOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.governs/by/example/mayorOfRotterdam> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "property" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/governance#governs> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.AdministrativeDivision> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.AdministrativeDivision> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:QueryOnly ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.AdministrativeDivision/by/example/divisionAndCountryOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.AdministrativeDivision/by/example/divisionAndCountryOfRotterdam> ;
     cov:inData false ;
     cov:inQuery true ;
     cov:kind "class" ;
     cov:role cov:QueryOnly ;
     cov:term <http://example.org/place#AdministrativeDivision> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/countryOfRotterdam>,
-        <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/divisionAndCountryOfRotterdam>,
-        <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/mayorOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/countryOfRotterdam>,
+        <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/divisionAndCountryOfRotterdam>,
+        <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/mayorOfRotterdam> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/place#City> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Continent> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Continent> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Continent/by/example/countryOfRotterdam>,
-        <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Continent/by/example/divisionAndCountryOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Continent/by/example/countryOfRotterdam>,
+        <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Continent/by/example/divisionAndCountryOfRotterdam> ;
     cov:inData true ;
     cov:inQuery false ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/place#Continent> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Country> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Country> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Country/by/example/countryOfRotterdam>,
-        <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Country/by/example/divisionAndCountryOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Country/by/example/countryOfRotterdam>,
+        <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Country/by/example/divisionAndCountryOfRotterdam> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/place#Country> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Place> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Place> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Structural ;
     cov:inData false ;
     cov:inQuery false ;
@@ -176,28 +194,28 @@
         "superclass of place:Region" ;
     cov:term <http://example.org/place#Place> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Province> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Province> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Province/by/example/divisionAndCountryOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Province/by/example/divisionAndCountryOfRotterdam> ;
     cov:inData true ;
     cov:inQuery false ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/place#Province> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Region> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Region> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Unused ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Region/by/example/regionLookup> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Region/by/example/regionLookup> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "class" ;
     cov:role cov:Covered ;
     cov:term <http://example.org/place#Region> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.basedOnStandard> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.basedOnStandard> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Structural ;
     cov:inData false ;
     cov:inQuery false ;
@@ -206,11 +224,11 @@
     cov:structuralReason "ontology property" ;
     cov:term <http://example.org/place#basedOnStandard> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.isLocatedIn> a cov:TermCoverage ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.isLocatedIn> a cov:TermCoverage ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cov:cqRole cov:Covered ;
-    cov:exercise <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.isLocatedIn/by/example/countryOfRotterdam>,
-        <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.isLocatedIn/by/example/divisionAndCountryOfRotterdam> ;
+    cov:exercise <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.isLocatedIn/by/example/countryOfRotterdam>,
+        <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.isLocatedIn/by/example/divisionAndCountryOfRotterdam> ;
     cov:inData true ;
     cov:inQuery true ;
     cov:kind "property" ;
@@ -218,19 +236,19 @@
     cov:term <http://example.org/place#isLocatedIn> .
 
 <http://example.org/place/example/countryOfRotterdamCQ> a cq:CompetencyQuestion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cq:cqSpec <http://example.org/place/example/countryOfRotterdam> ;
     cq:question "In which country is Rotterdam?" ;
     cov:sourceFile "specs/country-of-rotterdam.mustrd.ttl" .
 
 <http://example.org/place/example/divisionAndCountryOfRotterdamCQ> a cq:CompetencyQuestion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cq:cqSpec <http://example.org/place/example/divisionAndCountryOfRotterdam> ;
     cq:question "In what administrative division of what country is Rotterdam?" ;
     cov:sourceFile "specs/division-and-country-of-rotterdam.mustrd.ttl" .
 
 <http://example.org/place/example/mayorOfRotterdamCQ> a cq:CompetencyQuestion ;
-    prov:wasGeneratedBy <https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> ;
+    prov:wasGeneratedBy <https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> ;
     cq:cqSpec <http://example.org/place/example/mayorOfRotterdam> ;
     cq:question "Who is the mayor of Rotterdam?" ;
     cov:sourceFile "specs/mayor-of-rotterdam.mustrd.ttl" .
@@ -245,82 +263,82 @@
     rdfs:label "mustrd" ;
     owl:versionInfo "0.7.4" .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/governance/appointedOn/by/example/mayorOfRotterdam> a cov:Reference ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/governance/appointedOn/by/example/mayorOfRotterdam> a cov:Reference ;
     cov:inData false ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/mayorOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/issue/used-but-not-declared/place/hasEconomicArea/by/example/countryOfRotterdam> a cov:Reference ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/issue/used-but-not-declared/place/hasEconomicArea/by/example/countryOfRotterdam> a cov:Reference ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.Mayor/by/example/mayorOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.Mayor/by/example/mayorOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/mayorOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/gov.governs/by/example/mayorOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/gov.governs/by/example/mayorOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/mayorOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.AdministrativeDivision/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.AdministrativeDivision/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData false ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/countryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/countryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.City/by/example/mayorOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.City/by/example/mayorOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/mayorOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Continent/by/example/countryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Continent/by/example/countryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Continent/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Continent/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Country/by/example/countryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Country/by/example/countryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Country/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Country/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Province/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Province/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery false ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.Region/by/example/regionLookup> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.Region/by/example/regionLookup> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/regionLookup> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.isLocatedIn/by/example/countryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.isLocatedIn/by/example/countryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/countryOfRotterdam> .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b/term/place.isLocatedIn/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e/term/place.isLocatedIn/by/example/divisionAndCountryOfRotterdam> a cov:Exercise ;
     cov:inData true ;
     cov:inQuery true ;
     cov:test <http://example.org/place/example/divisionAndCountryOfRotterdam> .
@@ -377,12 +395,12 @@
     must:specFileName "division-and-country-of-rotterdam.mustrd.ttl" ;
     must:specSourceFile "specs/division-and-country-of-rotterdam.mustrd.ttl" .
 
-<https://mustrd.org/coverage/run/ef1cadc4f5cf453983614504f93c498b> a cov:CoverageRun ;
-    prov:startedAtTime "2026-12-07T16:14:44+00:00"^^xsd:dateTime ;
+<https://mustrd.org/coverage/run/b200b4b894a8439eaf7b6bee968b4f0e> a cov:CoverageRun ;
+    prov:startedAtTime "2026-12-07T16:39:07+00:00"^^xsd:dateTime ;
     prov:used <http://example.org/governance#>,
         <http://example.org/place#> ;
     prov:wasAssociatedWith <https://mustrd.org/#tool> ;
-    cov:gitCommit "4fc6d27a342a282961b4eeef2b9f16ff02b60a37" ;
-    cov:gitCommitUrl <https://github.com/Semantic-partners/mustrd/commit/4fc6d27a342a282961b4eeef2b9f16ff02b60a37> ;
+    cov:gitCommit "8d33760d3574f40cbfe14c93dc90f5597a06f141" ;
+    cov:gitCommitUrl <https://github.com/Semantic-partners/mustrd/commit/8d33760d3574f40cbfe14c93dc90f5597a06f141> ;
     cov:gitRepository <https://github.com/Semantic-partners/mustrd> .
 

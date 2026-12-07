@@ -16,6 +16,7 @@ from rdflib.namespace import SKOS
 
 from mustrd.namespace import MUST, CQ, COV, DQV, PROV
 from mustrd.ontology import local_name, slug
+from mustrd.cq import ontology_fit
 
 _BASE = "https://mustrd.org/coverage/"
 _AGENT = URIRef("https://mustrd.org/#tool")
@@ -102,6 +103,12 @@ def _add_measurements(g, run, run_slug, subjects, coverage):
     if coverage.get("has_cq"):
         measurement("termCoverageByCompetencyQuestions",
                     COV.termCoverageByCompetencyQuestions, coverage.get("cq_ratio", 0.0))
+        # Static coverage credits specs without running them, so it verifies nothing.
+        if not coverage.get("static"):
+            fit = ontology_fit(coverage)
+            measurement("competencyQuestionsVerified", COV.competencyQuestionsVerified,
+                        fit["cqs"])
+            measurement("ontologyFit", COV.ontologyFit, fit["fit"])
 
 
 def _add_term_records(g, run, run_slug, coverage):

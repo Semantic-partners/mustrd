@@ -156,6 +156,52 @@ def test_duplicate_cqs_recorded_as_run_scoped_assertions():
     assert (x, COV.duplicate, Literal(True)) not in g
 
 
+def _viewer_verified(g):
+    """CQs verified, read back from the graph the way the viewer's tile reads it
+    (model.js readCqs + ui.js): every cq:CompetencyQuestion node counts, and one is
+    verified when it has test assertions and all of them passed."""
+    cqs = set(g.subjects(RDF.type, CQ.CompetencyQuestion))
+    verified = 0
+    for cq in cqs:
+        outcomes = [g.value(a, COV.outcome) for a in g.subjects(COV.onCompetencyQuestion, cq)
+                    if (a, COV.onTest, None) in g]
+        verified += bool(outcomes) and all(o == COV.Passed for o in outcomes)
+    return verified / len(cqs)
+
+
+def test_ontology_fit_measurements_agree_with_the_viewer():
+    # One passing CQ, one with no test, and a duplicate pair: 1 of 4 verified.
+    spec = {"name": "a.mustrd.ttl", "uri": "http://ex/a", "passed": True,
+            "given": _graph(ONTO, DATA), "queries": [QUERY]}
+    untested = dict(_cqdef(spec, question="Q2?", name="b"), specs=[])
+    defs = [_cqdef(spec), untested,
+            _cqdef(spec, question="dupe?", name="x"), _cqdef(spec, question="dupe?", name="y")]
+    cov = compute_coverage([spec], ontology=_graph(ONTO), cq_defs=defs)
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+
+    def value(metric):
+        return float(g.value(g.value(predicate=DQV.isMeasurementOf, object=metric), DQV.value))
+    assert value(COV.competencyQuestionsVerified) == _viewer_verified(g) == 0.25
+    assert value(COV.ontologyFit) == round((cov["cq_ratio"] * 0.25) ** 0.5, 4)
+
+
+def test_no_fit_measurements_without_cqs():
+    _, g = _build()
+    assert (None, DQV.isMeasurementOf, COV.ontologyFit) not in g
+
+
+def test_no_fit_measurements_for_static_coverage():
+    # Static coverage credits specs without running them, so nothing is verified.
+    spec = {"name": "a.mustrd.ttl", "uri": "http://ex/a", "passed": True,
+            "given": _graph(ONTO, DATA), "queries": [QUERY]}
+    cov = compute_coverage([spec], ontology=_graph(ONTO), cq_defs=[_cqdef(spec)])
+    cov["static"] = True
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    assert (None, DQV.isMeasurementOf, COV.termCoverageByCompetencyQuestions) in g
+    assert (None, DQV.isMeasurementOf, COV.competencyQuestionsVerified) not in g
+    assert (None, DQV.isMeasurementOf, COV.ontologyFit) not in g
+
+
 def test_run_carries_provenance():
     spec = {"name": "a.mustrd.ttl", "uri": "http://ex/a", "passed": True,
             "given": _graph(ONTO, DATA), "queries": [QUERY]}

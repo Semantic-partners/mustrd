@@ -228,6 +228,8 @@ def static_coverage(config_paths, opts=None, secrets=None, selected_tests=None,
     from mustrd.reporting import (ReportOptions, collect_cq_defs, produce_report,
                                   wants_cq)
     opts = opts or ReportOptions(term_coverage=True, cq=True)
+    # Nothing runs here, so no competency question is verified.
+    opts.static = True
     if not opts.ontology_paths:
         opts.ontology_paths = tuple(ontology_paths_from_config(config_paths))
     found = collected or collect_static(config_paths, selected_tests, ignore_focus)

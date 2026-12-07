@@ -54,6 +54,7 @@ class ReportOptions:
     viewer_title: str = "mustrd run report"
     viewer_src_base: str = None         # prefix for the viewer's source-file links
     viewer_sources: bool = True         # inline each spec's TTL + SPARQL in the page
+    static: bool = False                # specs not run (static coverage)
     term_links: str = "off"
     ontology_paths: tuple = field(default_factory=tuple)
 
@@ -310,7 +311,7 @@ def _coverage_graph(coverage, ontology_paths, ident):
                           **ident)
 
 
-def compute(all_specs, cq_defs, ontology_paths, report_cq, ident):
+def compute(all_specs, cq_defs, ontology_paths, report_cq, ident, static=False):
     """Compute coverage and build its canonical RDF graph. Returns
     (coverage_dict, ontology_graph, graph); (None, None, None) on failure or
     when nothing is declared."""
@@ -320,6 +321,7 @@ def compute(all_specs, cq_defs, ontology_paths, report_cq, ident):
                                     cq_defs=cq_defs if report_cq else None)
         if coverage is None:
             return None, None, None
+        coverage["static"] = static
         return coverage, ontology_graph, _coverage_graph(coverage, ontology_paths, ident)
     except Exception as e:
         logger.warning(f"Could not compute ontology term coverage: {e}")
@@ -334,7 +336,7 @@ def build_report_data(all_specs, cq_defs, opts: ReportOptions,
     with `--cq` alone it's a CQ-only graph (no measurements). compute() returns
     None coverage if nothing is declared."""
     coverage, ontology_graph, graph = \
-        compute(all_specs, cq_defs, opts.ontology_paths, report_cq, ident) \
+        compute(all_specs, cq_defs, opts.ontology_paths, report_cq, ident, opts.static) \
         if report_coverage else (None, None, None)
     if graph is None and report_cq:              # --cq with no ontology
         graph = cq_graph(cq_facts(cq_defs), **ident)
