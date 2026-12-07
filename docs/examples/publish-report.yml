@@ -8,6 +8,14 @@
 # private repository, because it loads with the reader's own GitHub session:
 #
 #   ![ontology fit](https://github.com/<owner>/<repo>/raw/badges/ontology-fit.svg)
+#
+# Several configs: put `{config}` in the paths (build/report/{config}/index.html,
+# build/report/{config}/ontology-fit.svg) for a report and badge per config (its
+# :hasPytestPath) plus the pooled one, `all`, whose badge has a dark-blue label. The
+# pooled fit is computed from all specs and terms, not averaged from the others.
+#
+#   [![all](https://github.com/<owner>/<repo>/raw/badges/all/ontology-fit.svg)](https://<pages>/reports/all/)
+#   [![claims](https://github.com/<owner>/<repo>/raw/badges/claims/ontology-fit.svg)](https://<pages>/reports/claims/)
 
 name: Ontology specs
 

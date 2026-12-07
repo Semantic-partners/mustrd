@@ -23,8 +23,9 @@ import logging
 
 from mustrd import logger_setup
 from mustrd.reporting import (
-    ReportOptions, wants_coverage, wants_cq, collect_cq_defs, produce_report,
+    ReportOptions, wants_coverage, wants_cq, collect_cq_defs, VIEWER_TITLE,
 )
+from mustrd.config_reports import check_names, produce_reports, report_runs
 from mustrd.runner import (run_config, ontology_paths_from_config, static_coverage,
                            collect_static)
 from mustrd.config import find_config_files, check_pytest_paths_unique, has_glob
@@ -58,7 +59,7 @@ def _add_report_options(parser):
                              "file, no dependencies, with the run's RDF inlined and "
                              "rendered in the browser (tests, coverage, competency "
                              "questions, issues).")
-    parser.add_argument("--viewer-title", default="mustrd run report",
+    parser.add_argument("--viewer-title", default=VIEWER_TITLE,
                         help="Page title for --viewer.")
     parser.add_argument("--viewer-sources", action=argparse.BooleanOptionalAction,
                         default=True,
@@ -89,7 +90,7 @@ def _resolve_ontology_paths(args):
 
 
 def _report_options(args) -> ReportOptions:
-    return ReportOptions(
+    opts = ReportOptions(
         md_path=args.md_path,
         term_coverage=args.term_coverage,
         cq=args.cq,
@@ -105,6 +106,11 @@ def _report_options(args) -> ReportOptions:
         term_links=args.term_links,
         ontology_paths=_resolve_ontology_paths(args),
     )
+    try:
+        check_names(opts, args.config)
+    except ValueError as e:
+        raise SystemExit(f"mustrd: {e}")
+    return opts
 
 
 # The artifact options, paired with what to call them when reporting what was
@@ -120,13 +126,15 @@ _ARTIFACTS = (
 )
 
 
-def _report_written(opts: ReportOptions):
-    """Say what was written, and where. A `report` run can otherwise succeed in
-    complete silence, which reads like nothing happened."""
-    for attr, label in _ARTIFACTS:
-        path = getattr(opts, attr)
-        if path and Path(path).exists():
-            print(f"wrote {path} — {label}")
+def _report_written(opts: ReportOptions, config_files):
+    """Say what was written, and where, for each report (one per config with
+    `{config}`). A `report` run can otherwise succeed in complete silence, which
+    reads like nothing happened."""
+    for _name, run_opts, _spec_paths in report_runs(opts, config_files):
+        for attr, label in _ARTIFACTS:
+            path = getattr(run_opts, attr)
+            if path and Path(path).exists():
+                print(f"wrote {path} — {label}")
 
 
 def _emit(args, review):
@@ -141,8 +149,8 @@ def _emit(args, review):
 
     cq_defs = collect_cq_defs(spec_paths, spec_by_uri) if wants_cq(opts) else []
 
-    produce_report(
-        all_specs, cq_defs, test_results, True, opts,
+    produce_reports(
+        all_specs, cq_defs, test_results, True, opts, args.config,
         terminal_writer=lambda body: print(
             body or "No competency questions or ontology coverage to report."),
         run_results=run_results,
@@ -156,7 +164,7 @@ def _emit(args, review):
         passed = len(results) - len(failed)
         print(f"{passed} passed, {len(failed)} not passed"
               f" ({len(results)} spec{'' if len(results) == 1 else 's'})")
-    _report_written(opts)
+    _report_written(opts, args.config)
     return 1 if failed else 0
 
 
@@ -193,7 +201,7 @@ def _cmd_coverage(args):
     print(found.summary())
     for lo in found.left_out:
         print(f"  not counted: {lo['name']}: {lo['reason']}")
-    _report_written(opts)
+    _report_written(opts, args.config)
     return 0
 
 

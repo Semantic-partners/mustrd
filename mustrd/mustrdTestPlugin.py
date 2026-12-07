@@ -9,9 +9,10 @@ from pytest import Session
 
 from mustrd.TestResult import TestResult
 from mustrd.reporting import (
-    ReportOptions, wants_coverage, wants_cq, produce_report, collect_cq_defs,
-    coverage_spec, cq_defs_from_specs, cq_sort_key,
+    ReportOptions, wants_coverage, wants_cq, collect_cq_defs, coverage_spec,
+    cq_defs_from_specs, cq_sort_key, VIEWER_TITLE,
 )
+from mustrd.config_reports import check_names, produce_reports
 from mustrd.runner import (generate_specs, resolve_triple_stores, triple_store_name,
                            collect_static, static_coverage, ontology_paths_from_config)
 # TestConfig / parse_config moved to mustrd.config (no pytest dependency, so the
@@ -172,7 +173,7 @@ def pytest_addoption(parser):
         action="store",
         dest="viewer_title",
         metavar="title",
-        default="mustrd run report",
+        default=VIEWER_TITLE,
         help="Page title for --viewer.",
     )
     group.addoption(
@@ -280,7 +281,7 @@ class MustrdTestPlugin:
     def __init__(self, md_path, test_config_files, secrets, ignore_focus=False,
                  term_coverage=False, cq=False, term_coverage_rdf=None, term_links="off",
                  term_coverage_jsonld=None, results_rdf=None, results_jsonld=None,
-                 viewer=None, viewer_title="mustrd run report",
+                 viewer=None, viewer_title=VIEWER_TITLE,
                  viewer_src_base=None, viewer_sources=True, fit_badge=None,
                  coverage_only=False):
         self.md_path = md_path
@@ -311,6 +312,11 @@ class MustrdTestPlugin:
     @pytest.hookimpl(tryfirst=True)
     def pytest_collection(self, session):
         logger.info("Starting test collection")
+
+        try:
+            check_names(self._report_options(), self.test_config_files)
+        except ValueError as e:
+            raise pytest.UsageError(str(e))
 
         if self.coverage_only:
             # Collecting would build every spec against the configured stores,
@@ -485,16 +491,7 @@ class MustrdTestPlugin:
 
     # Take all the test results in session, parse them, and generate the md file.
     def pytest_sessionfinish(self, session: Session, exitstatus):
-        opts = ReportOptions(
-            md_path=self.md_path, term_coverage=self.term_coverage, cq=self.cq,
-            term_coverage_rdf=self.term_coverage_rdf,
-            term_coverage_jsonld=self.term_coverage_jsonld,
-            results_rdf=self.results_rdf, results_jsonld=self.results_jsonld,
-            viewer=self.viewer, viewer_title=self.viewer_title,
-            viewer_src_base=self.viewer_src_base,
-            viewer_sources=self.viewer_sources, fit_badge=self.fit_badge,
-            term_links=self.term_links, ontology_paths=tuple(self.ontology_paths),
-        )
+        opts = self._report_options()
         if self.coverage_only:
             self._coverage_only_report(session, opts)
             return
@@ -517,11 +514,23 @@ class MustrdTestPlugin:
         # Compute the canonical RDF graph, write the reports/serializations, and
         # emit the terminal body — all in the shared reporting library, so the
         # `mustrd` CLI and this plugin produce identical output.
-        produce_report(
-            all_specs, cq_defs, test_results, last_is_mustrd, opts,
+        produce_reports(
+            all_specs, cq_defs, test_results, last_is_mustrd, opts, self.test_config_files,
             terminal_writer=lambda body: self._report_to_terminal(session.config, body),
             run_results=run_results,
             line_writer=lambda line: self._write_line(session.config, line),
+        )
+
+    def _report_options(self):
+        return ReportOptions(
+            md_path=self.md_path, term_coverage=self.term_coverage, cq=self.cq,
+            term_coverage_rdf=self.term_coverage_rdf,
+            term_coverage_jsonld=self.term_coverage_jsonld,
+            results_rdf=self.results_rdf, results_jsonld=self.results_jsonld,
+            viewer=self.viewer, viewer_title=self.viewer_title,
+            viewer_src_base=self.viewer_src_base,
+            viewer_sources=self.viewer_sources, fit_badge=self.fit_badge,
+            term_links=self.term_links, ontology_paths=tuple(self.ontology_paths),
         )
 
     def _coverage_only_report(self, session, opts):
@@ -568,13 +577,14 @@ class MustrdTestPlugin:
                 is_mustrd = False
 
             spec = getattr(test_conf, 'spec', None)
+            spec_uri = getattr(spec, 'spec_uri', None) if spec is not None else None
+            spec_src = getattr(spec, 'spec_source_file', None) if spec is not None else None
             test_result = TestResult(
                 test_name, class_name, module_name, result.outcome, is_mustrd,
+                source_file=spec_src,
             )
             test_results.append(test_result)
 
-            spec_uri = getattr(spec, 'spec_uri', None) if spec is not None else None
-            spec_src = getattr(spec, 'spec_source_file', None) if spec is not None else None
             run_results.append(RunResult(
                 status=result.outcome,
                 # Carrying a spec is what makes it a mustrd test. `is_mustrd` above

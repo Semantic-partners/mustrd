@@ -2,7 +2,8 @@
 # its own, and the HTML report to GitHub Pages. See docs/examples/publish-report.yml.
 #
 # The caller's test job uploads its report folder (the --viewer HTML and the
-# --ontology-fit-badge SVG) as an artifact; this workflow takes it from there.
+# --ontology-fit-badge SVG, or a folder of each per config with `{config}`) as an
+# artifact; this workflow takes it from there.
 # The caller grants `contents: write`, `pages: write` and `id-token: write`.
 
 name: Publish mustrd report
@@ -15,7 +16,9 @@ on:
         type: string
         default: mustrd-report
       badge:
-        description: The badge SVG inside that artifact; empty publishes no badge.
+        description: >-
+          The badge's file name. Every file of that name in the artifact is published,
+          in its folder (e.g. claims/ontology-fit.svg); empty publishes no badge.
         type: string
         default: ontology-fit.svg
       branch:
@@ -37,7 +40,7 @@ on:
 
 jobs:
   # Private repos can't serve a README badge from Pages (GitHub's image proxy gets the
-  # login page), so the badge goes to a branch and is shown from its raw URL.
+  # login page), so the badges go to a branch and are shown from their raw URLs.
   badge:
     if: ${{ inputs.badge != '' }}
     runs-on: ubuntu-latest
@@ -55,23 +58,27 @@ jobs:
 
       # Inputs reach the script through env, never inlined into it, so a value
       # cannot inject shell.
-      - name: Push the badge
+      - name: Push the badges
         env:
-          BADGE: ${{ runner.temp }}/report/${{ inputs.badge }}
+          REPORT: ${{ runner.temp }}/report
+          BADGE: ${{ inputs.badge }}
           BRANCH: ${{ inputs.branch }}
           TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # A fresh repository with one commit holding only the badge: the branch
+          # A fresh repository with one commit holding only the badges: the branch
           # carries no history, so force-pushing it never grows the repository.
           dir="$(mktemp -d)"
-          cp "$BADGE" "$dir/ontology-fit.svg"
+          # Each badge keeps its folder in the report: ontology-fit.svg, or one per
+          # config with `{config}` (claims/ontology-fit.svg, all/ontology-fit.svg).
+          (cd "$REPORT" && find . -type f -name "$BADGE" -exec cp --parents {} "$dir" \;)
+          [ -n "$(ls -A "$dir")" ] || { echo "::error::No $BADGE in the report artifact"; exit 1; }
           cd "$dir"
           git init -q -b "$BRANCH"
-          git add ontology-fit.svg
+          git add -A
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Ontology fit badge for ${GITHUB_SHA}"
+              commit -q -m "Ontology fit badges for ${GITHUB_SHA}"
           # The token goes in a header, as actions/checkout does, not in the URL;
           # GITHUB_SERVER_URL also covers GitHub Enterprise Server.
           auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"

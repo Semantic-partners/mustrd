@@ -243,6 +243,10 @@ error, since `--pytest-path` could no longer pick one domain out. Paths inside a
 config stay relative to that config file, so domains that overlap can point their
 `:hasDataPath` at the same directory and share query files.
 
+One run pools every config into one report. Put `{config}` in an output path
+(`--viewer 'build/{config}/index.html'`) for a report per config, named by its
+`:hasPytestPath`, plus the pooled one as `all`.
+
 #### Checking a result without writing it down
 
 Some data must not appear in a test: not in the spec, not in a failure, not in

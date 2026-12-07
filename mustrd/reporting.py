@@ -38,6 +38,8 @@ from mustrd.namespace import CQ
 
 logger = logging.getLogger(__name__)
 
+VIEWER_TITLE = "mustrd run report"      # --viewer-title's default
+
 
 @dataclass
 class ReportOptions:
@@ -51,13 +53,14 @@ class ReportOptions:
     results_rdf: str = None             # per-test results graph, Turtle
     results_jsonld: str = None          # per-test results graph, JSON-LD (viewer)
     viewer: str = None                  # self-contained HTML viewer (data inlined)
-    viewer_title: str = "mustrd run report"
+    viewer_title: str = VIEWER_TITLE
     viewer_src_base: str = None         # prefix for the viewer's source-file links
     viewer_sources: bool = True         # inline each spec's TTL + SPARQL in the page
     fit_badge: str = None               # ontology fit badge, SVG (see fit_badge.py)
     static: bool = False                # specs not run (static coverage)
     term_links: str = "off"
     ontology_paths: tuple = field(default_factory=tuple)
+    overall: bool = False               # the pooled report of a `{config}` run
 
 
 def _ensure_parent(path):
@@ -166,6 +169,8 @@ def coverage_spec(spec, outcome, test_name):
         "given": _as_triples(getattr(spec, 'given', None)),
         "queries": queries,
         "source_file": getattr(spec, 'spec_source_file', None),
+        # Set by a spec in code that names its config (see mustrd.pytest_spec).
+        "config": getattr(spec, 'config', None),
     }
 
 
@@ -413,7 +418,7 @@ def _write_fit_badge(opts, coverage, line_writer):
         logger.warning("No ontology coverage, so no ontology fit badge was written.")
     else:
         from mustrd.fit_badge import write_badge
-        line_writer(write_badge(opts.fit_badge, coverage))
+        line_writer(write_badge(opts.fit_badge, coverage, opts.overall))
 
 
 def produce_report(all_specs, cq_defs, test_results, last_is_mustrd,

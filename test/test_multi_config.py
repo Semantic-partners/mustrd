@@ -8,6 +8,7 @@ whole from the CLI and from pytest. The fixture is laid out as
     ontology/shared/simple.ttl
 """
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 from pathlib import Path
 
@@ -223,3 +224,134 @@ def test_pytest_reports_a_file_that_is_not_a_config(suite):
     assert result.returncode == 4, result.stdout + result.stderr
     assert "pytest.ini is not a mustrd config" in result.stderr
     assert "INTERNALERROR" not in result.stdout + result.stderr
+
+
+# --- a `{config}` placeholder: a report per config, plus `all` --------------------
+
+ONTOLOGY = """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex:  <https://example.org/> .
+""" + "ex:{} a owl:DatatypeProperty .\n"
+
+CQS = """@prefix cq: <https://mustrd.org/competencyQuestion/> .
+@prefix ex: <https://example.org/> .
+ex:claimsCq a cq:CompetencyQuestion ; cq:question "Which values are there?" ;
+    cq:cqSpec ex:finance .
+"""
+
+
+@pytest.fixture
+def fit_suite(suite):
+    """finance declares two terms and its spec uses one; claims declares the used
+    one, and has a CQ linking finance's spec."""
+    root, configs = suite
+    for config, terms in zip(configs, (["value", "unused"], ["value"])):
+        (config.parent / "ontology.ttl").write_text(
+            "".join(ONTOLOGY.format(t) for t in terms))
+        name = config.parent.parent.name
+        config.write_text(config.read_text()
+                          + f':{name} :hasOntologyPath "ontology.ttl" .\n')
+    (root / "ontology" / "claims" / "specs" / "cqs.mustrd.ttl").write_text(CQS)
+    return root, configs
+
+
+def label_colour(svg: Path):
+    return ET.fromstring(svg.read_text()).find(".//svg:g/svg:rect", SVG).get("fill")
+
+
+SVG = {"svg": "http://www.w3.org/2000/svg"}
+
+
+def test_without_placeholder_one_report(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--md", str(out / "report.md"),
+                 "--ontology-fit-badge", str(out / "fit.svg")]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["fit.svg", "report.md"]
+    assert label_colour(out / "fit.svg") == "#555"
+
+
+def test_placeholder_writes_each_config_and_all(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--cq", "--term-coverage",
+                 "--md", str(out / "{config}/report.md"),
+                 "--ontology-fit-badge", str(out / "{config}/fit.svg")]) == 0
+    assert sorted(str(p.relative_to(out)) for p in out.rglob("*.*")) == [
+        f"{c}/{f}" for c in ("all", "claims", "finance") for f in ("fit.svg", "report.md")]
+    # Only the pooled badge has the dark-blue label.
+    assert label_colour(out / "all" / "fit.svg") == "#1e3a8a"
+    assert label_colour(out / "claims" / "fit.svg") == "#555"
+    printed = capsys.readouterr().out
+    assert "finance: ontology fit: " in printed and "claims: ontology fit: " in printed
+    assert f"wrote {out / 'all' / 'fit.svg'}" in printed
+
+
+def test_each_config_has_its_own_specs_cqs_and_ontology(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    main(["report", "--config", str(root), "--cq", "--term-coverage",
+          "--md", str(out / "{config}.md")])
+    finance, claims, pooled = ((out / f"{c}.md").read_text()
+                               for c in ("finance", "claims", "all"))
+    # finance: one of its two terms used; claims: its one term; pooled: 1 of 2.
+    assert "Overall: 1/2 terms" in finance
+    assert "Overall: 1/1 terms" in claims
+    assert "Overall: 1/2 terms" in pooled
+    # The CQ is claims' own, and brings the finance spec it links.
+    assert "Which values are there?" in claims and "Which values are there?" in pooled
+    assert "Which values are there?" not in finance
+    assert "missing test" not in claims and "finance.mustrd.ttl" in claims
+    assert "claims.mustrd.ttl" not in finance
+
+
+def test_static_coverage_per_config_writes_no_badges(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["coverage", "--config", str(root), "--md", str(out / "{config}.md"),
+                 "--ontology-fit-badge", str(out / "{config}.svg")]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["all.md", "claims.md", "finance.md"]
+    assert "Overall: 1/2 terms" in (out / "finance.md").read_text()
+
+
+def test_a_config_named_all_is_an_error(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="all")
+    with pytest.raises(SystemExit, match="other than 'all'"):
+        main(["report", "--config", str(root), "--viewer", "out/{config}/index.html"])
+    # Without the placeholder, `all` is an ordinary name.
+    assert main(["report", "--config", str(root)]) == 0
+
+
+def test_pytest_writes_each_config_and_all(fit_suite):
+    root, _ = fit_suite
+    result = pytest_in(root, "--config", GLOB, "--ontology-fit-badge=out/{config}/fit.svg")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sorted(p.parent.name for p in (root / "out").rglob("fit.svg")) == \
+        ["all", "claims", "finance"]
+
+
+CODE_SPEC = """import pytest
+
+
+@pytest.fixture
+def mustrd_spec_config():
+    return "claims"
+
+
+def test_value(mustrd_spec):
+    mustrd_spec.cq("CQ-code", "Which values are in code?")
+    mustrd_spec.given('<https://example.org/s> <https://example.org/value> "one" .')
+    mustrd_spec.when("SELECT ?v WHERE { ?s <https://example.org/value> ?v }")
+    mustrd_spec.then([("one",)])
+"""
+
+
+def test_a_spec_in_code_names_its_config(fit_suite):
+    root, _ = fit_suite
+    # Outside every spec path, so only the fixture puts it in claims.
+    (root / "test_code.py").write_text(CODE_SPEC)
+    result = pytest_in(root, "test_code.py", f"--config={GLOB}", "--cq",
+                       "--md=out/{config}.md")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Which values are in code?" in (root / "out" / "claims.md").read_text()
+    assert "Which values are in code?" not in (root / "out" / "finance.md").read_text()

@@ -15,6 +15,8 @@ from jinja2 import Environment, FileSystemLoader
 from mustrd.cq import ontology_fit
 
 LABEL = "ontology fit"
+LABEL_COLOUR = "#555"               # grey, as shields.io
+OVERALL_LABEL_COLOUR = "#1e3a8a"    # dark blue: the pooled badge of a `{config}` run
 TEMPLATE_FOLDER = Path(__file__).parent / "templates"
 
 # Rough advance widths (px) in Verdana 11px; any other character counts as 7.
@@ -43,23 +45,25 @@ def badge_text(scores):
             f"CQs {_pct(scores['cqs'])}%)")
 
 
-def render_badge(scores):
-    """The SVG for `scores` ({fit, terms, cqs} ratios, from ontology_fit)."""
+def render_badge(scores, overall=False):
+    """The SVG for `scores` ({fit, terms, cqs} ratios, from ontology_fit). The
+    `overall` badge has a dark-blue label, to tell it from the per-config ones."""
     value = badge_text(scores)
     label_width, value_width = _text_width(LABEL), _text_width(value)
     # autoescape: the SVG is XML, so escape whatever ends up in the text.
     env = Environment(loader=FileSystemLoader(TEMPLATE_FOLDER), autoescape=True)
     return env.get_template("badge.svg.jinja").render(
         label=LABEL, value=value, colour=colour(_pct(scores["fit"])),
+        label_colour=OVERALL_LABEL_COLOUR if overall else LABEL_COLOUR,
         label_width=label_width, value_width=value_width,
         width=label_width + value_width)
 
 
-def write_badge(path, coverage):
+def write_badge(path, coverage, overall=False):
     """Write the badge for a run's `coverage` dict to `path`; returns the one-line
     summary for the terminal, e.g. 'ontology fit: 87% (terms 88%, CQs 86%)'."""
     scores = ontology_fit(coverage)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_badge(scores), encoding="utf-8")
+    path.write_text(render_badge(scores, overall), encoding="utf-8")
     return f"{LABEL}: {badge_text(scores)}"
