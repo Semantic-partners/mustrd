@@ -9,6 +9,7 @@ stable minted IRIs — no blank nodes — so successive runs merge and diff clea
 The vocabulary is `mustrd/model/coverage-ontology.ttl`.
 """
 import os
+import re
 
 from rdflib import Graph, URIRef, Literal, RDF, RDFS, OWL, XSD
 from rdflib.namespace import SKOS
@@ -32,8 +33,9 @@ def _relpath(p):
 
 
 def _local(iri) -> str:
-    """A slugged local name, for minting a stable IRI segment from a term/IRI."""
-    return slug(local_name(iri))
+    """The IRI's last path segment and local name, slugged, for minting a stable IRI
+    (.../element/CQ-01 -> element/CQ-01), so that names alike in two namespaces stay apart."""
+    return "/".join(slug(part) for part in re.split("[/#]", str(iri))[-2:])
 
 
 def _run_provenance(g, run, prov):
@@ -196,7 +198,8 @@ def _add_cq_assertions(g, run, cq, tests, term_ontology, ont_uris):
             continue
         spec = URIRef(t["uri"])
         g.add((cq, CQ.cqSpec, spec))
-        a = URIRef(f"{run}/assertion/{_local(cq)}/{_local(t['uri'])}")
+        # The spec's namespace is left out: it is usually the competency question's.
+        a = URIRef(f"{run}/assertion/{_local(cq)}/{slug(local_name(t['uri']))}")
         g.add((a, RDF.type, COV.Assertion))
         g.add((a, COV.onCompetencyQuestion, cq))
         g.add((a, COV.onTest, spec))

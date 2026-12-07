@@ -106,6 +106,20 @@ def test_cq_nodes_and_assertions_in_graph():
     assert (URIRef("http://ex/a"), COV.usesInData, URIRef("http://onto.org/City")) in g
 
 
+def test_same_local_name_in_two_namespaces_keeps_two_assertions():
+    # Each ontology has its own CQ-01 and CQ-01-spec; element's passes, colour's fails.
+    namespaces = ("element", "colour")
+    specs = [{"name": ns, "uri": f"http://ex/{ns}/CQ-01-spec", "passed": ns == "element",
+              "given": _graph(ONTO, DATA), "queries": [QUERY]} for ns in namespaces]
+    cq_defs = [dict(_cqdef(s, question=f"{ns}?", name=ns), id=f"http://ex/{ns}/CQ-01")
+               for s, ns in zip(specs, namespaces)]
+    cov = compute_coverage(specs, ontology=_graph(ONTO), cq_defs=cq_defs)
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    for ns, outcome in (("element", COV.Passed), ("colour", COV.Failed)):
+        a = g.value(predicate=COV.onCompetencyQuestion, object=URIRef(f"http://ex/{ns}/CQ-01"))
+        assert list(g.objects(a, COV.outcome)) == [outcome]
+
+
 def test_requires_ontology_links_to_the_ontology_iri():
     # The query matches its data only through the subClassOf hierarchy (data has a
     # City, query asks for Place), so the assertion links the ontology it needs —
