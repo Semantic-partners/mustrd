@@ -1,0 +1,148 @@
+"""Ontology fit: the calculation (mustrd.cq.ontology_fit), the badge
+(mustrd.fit_badge) and the --ontology-fit-badge option, in the CLI and the plugin.
+"""
+import shutil
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from mustrd.cli import build_parser, main
+from mustrd.cq import ontology_fit
+from mustrd.fit_badge import badge_text, colour, render_badge
+
+EXAMPLE = Path("docs/examples/geography-example").resolve()
+CONFIG = EXAMPLE / "mustrd-config.ttl"
+
+
+def _cq(name, *statuses):
+    """A per_cq entry with one linked test per status."""
+    return {"id": f"http://ex/cq/{name}",
+            "tests": [{"uri": f"http://ex/{name}/{i}", "status": s}
+                      for i, s in enumerate(statuses)]}
+
+
+def _dup(*names):
+    return {"question": "dupe?", "cqs": [{"id": f"http://ex/cq/{n}"} for n in names]}
+
+
+def _fit(per_cq, duplicate_cqs=(), terms=1.0):
+    return ontology_fit({"cq_ratio": terms, "per_cq": per_cq,
+                         "duplicate_cqs": list(duplicate_cqs)})
+
+
+# --- the calculation --------------------------------------------------------------
+
+def test_all_cqs_verified():
+    assert _fit([_cq("a", "passed"), _cq("b", "passed", "passed")], terms=0.64) == \
+        {"terms": 0.64, "cqs": 1.0, "fit": 0.8}
+
+
+def test_one_failing_test_leaves_its_cq_unverified():
+    assert _fit([_cq("a", "passed"), _cq("b", "passed", "failed")])["cqs"] == 0.5
+
+
+def test_a_cq_with_no_test_is_not_verified():
+    assert _fit([_cq("a", "passed"), _cq("b")])["cqs"] == 0.5
+
+
+def test_duplicate_cqs_count_as_not_verified():
+    # As the viewer counts them: a duplicate is still a CQ node, with no test.
+    assert _fit([_cq("a", "passed")], [_dup("x", "y")])["cqs"] == pytest.approx(1 / 3)
+
+
+def test_no_cqs_is_zero():
+    assert _fit([], terms=0.9) == {"terms": 0.9, "cqs": 0.0, "fit": 0.0}
+
+
+# --- the badge --------------------------------------------------------------------
+
+@pytest.mark.parametrize("pct, expected", [
+    (0, "#e05d44"), (49, "#e05d44"), (50, "#fe7d37"), (79, "#fe7d37"),
+    (80, "#4c1"), (100, "#4c1")])
+def test_colour_thresholds(pct, expected):
+    assert colour(pct) == expected
+
+
+def test_badge_is_svg_with_the_value():
+    svg = render_badge({"terms": 0.88, "cqs": 0.86, "fit": 0.87})
+    root = ET.fromstring(svg)
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+    texts = [t.text for t in root.iter("{http://www.w3.org/2000/svg}text")]
+    assert "ontology fit" in texts
+    assert "87% (terms 88%, CQs 86%)" in texts
+    assert 'fill="#4c1"' in svg
+
+
+def test_percentages_round_half_up_like_the_viewer():
+    # Python's round(12.5) is 12; the viewer's Math.round gives 13.
+    assert badge_text({"terms": 1 / 8, "cqs": 1 / 8, "fit": 1 / 8}) == \
+        "13% (terms 13%, CQs 13%)"
+
+
+# --- the option -------------------------------------------------------------------
+
+def test_cli_flag_needs_a_path():
+    def parse(*extra):
+        return build_parser().parse_args(["report", "--config", "x", *extra])
+    assert parse().ontology_fit_badge is None
+    assert parse("--ontology-fit-badge", "a.svg").ontology_fit_badge == "a.svg"
+    with pytest.raises(SystemExit):
+        parse("--ontology-fit-badge")
+
+
+def test_cli_writes_the_badge_to_the_given_path(tmp_path, capsys):
+    svg = tmp_path / "fit.svg"
+    assert main(["report", "--config", str(CONFIG), "--ontology-fit-badge", str(svg)]) == 0
+    assert "ontology fit: " in ET.fromstring(svg.read_text()).find(
+        "{http://www.w3.org/2000/svg}title").text
+    out = capsys.readouterr().out
+    assert "ontology fit: " in out and f"wrote {svg}" in out
+
+
+def test_plugin_writes_the_badge_and_nothing_without_the_flag(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    run = [str(EXAMPLE), "-p", "no:cacheprovider", "--mustrd", f"--config={CONFIG}"]
+    pytest.main(run)
+    assert not list(tmp_path.rglob("*.svg"))
+    pytest.main(run + ["--ontology-fit-badge=fit.svg"])
+    assert (tmp_path / "fit.svg").exists()
+
+
+def test_static_coverage_writes_no_badge_and_no_fit(tmp_path, caplog):
+    # `mustrd coverage` credits every spec as passing without running it, so it
+    # cannot say which CQs are verified: one warning, no badge, no measurements.
+    svg, ttl = tmp_path / "fit.svg", tmp_path / "cov.ttl"
+    assert main(["coverage", "--config", str(CONFIG), "--ontology-fit-badge", str(svg),
+                 "--term-coverage-rdf", str(ttl)]) == 0
+    assert not svg.exists()
+    text = ttl.read_text()
+    assert "termCoverageByCompetencyQuestions" in text     # CQs were there
+    assert "ontologyFit" not in text and "competencyQuestionsVerified" not in text
+    assert [r.message for r in caplog.records if "ontology fit" in r.message.lower()] == \
+        ["Ontology fit needs a real run; no badge written by static coverage."]
+
+
+@pytest.fixture
+def example(tmp_path):
+    """A copy of the geography example, to break."""
+    shutil.copytree(EXAMPLE, tmp_path / "ex", ignore=shutil.ignore_patterns("report"))
+    return tmp_path / "ex"
+
+
+def test_written_when_a_spec_fails(example, tmp_path):
+    spec = example / "specs" / "country-of-rotterdam.mustrd.ttl"
+    spec.write_text(spec.read_text().replace("ex:NL ]", "ex:BE ]"))
+    svg = tmp_path / "fit.svg"
+    assert main(["report", "--config", str(example / "mustrd-config.ttl"),
+                 "--ontology-fit-badge", str(svg)]) == 1
+    assert svg.exists()
+
+
+def test_nothing_written_without_an_ontology(example, tmp_path):
+    config = example / "mustrd-config.ttl"
+    config.write_text("\n".join(line for line in config.read_text().splitlines()
+                                if ":hasOntologyPath" not in line))
+    svg = tmp_path / "fit.svg"
+    main(["report", "--config", str(config), "--ontology-fit-badge", str(svg)])
+    assert not svg.exists()

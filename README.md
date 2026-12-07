@@ -305,6 +305,7 @@ Every flag below works identically on `pytest --mustrd` and on `mustrd report`:
 | `--cq` | competency-question table: which questions your tests answer | [Competency questions & coverage](#competency-questions--ontology-coverage) |
 | `--term-coverage` | how much of your ontology the tests actually exercise | [Ontology term coverage](#ontology-term-coverage) |
 | `--term-coverage-rdf=cov.ttl` | the same coverage as RDF (DQV + PROV) | [Ontology term coverage](#ontology-term-coverage) |
+| `--ontology-fit-badge=fit.svg` | an SVG badge for your README | [Ontology fit badge](#ontology-fit-badge) |
 | `--results-rdf=run.ttl` | per-test results as RDF | [The HTML report](#the-html-report) |
 
 ```bash
@@ -494,6 +495,16 @@ quality issues — all with stable IRIs, no blank nodes.
 See [`docs/ontology-term-coverage.md`](docs/ontology-term-coverage.md) for the
 full definition and [`docs/examples/geography-example/report/term-coverage-example.md`](docs/examples/geography-example/report/term-coverage-example.md)
 for sample output.
+
+#### Ontology fit badge
+
+![ontology fit 62% (terms 78%, CQs 50%)](docs/media/ontology-fit-badge.svg)
+
+`--ontology-fit-badge=fit.svg` sums the coverage report up in one score, as a badge
+for your README: how well the ontology matches its competency questions,
+√(term coverage by competency questions × competency questions verified). See
+[this example workflow](docs/examples/publish-report.yml) to publish it and the
+report from CI.
 
 ## The HTML report
 

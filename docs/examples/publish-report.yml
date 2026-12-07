@@ -1,0 +1,53 @@
+# Example GitHub workflow: run the specs, then publish the ontology fit badge to a
+# `badges` branch and the HTML report to GitHub Pages, under /reports/.
+#
+# Once, in the repo's Settings > Pages, set the source to "GitHub Actions"; or pass
+# `pages: false` to publish the badge only.
+#
+# Show the badge in the README from the badges branch; the raw URL also works in a
+# private repository, because it loads with the reader's own GitHub session:
+#
+#   ![ontology fit](https://github.com/<owner>/<repo>/raw/badges/ontology-fit.svg)
+
+name: Ontology specs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install mustrd==<version>
+
+      # The report and badge are written even when a spec fails, so a failure
+      # lowers the score.
+      - run: |
+          pytest --mustrd --config mustrd-config.ttl \
+            --viewer=build/report/index.html \
+            --ontology-fit-badge=build/report/ontology-fit.svg
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mustrd-report
+          path: build/report/
+
+  # Pin the workflow to the mustrd version you install.
+  # Inputs: report, badge, branch, pages, site, report-path (see the workflow).
+  publish:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: specs
+    uses: Semantic-partners/mustrd/.github/workflows/publish-report.yml@<version>
+    permissions:
+      contents: write   # the badges branch
+      pages: write
+      id-token: write
