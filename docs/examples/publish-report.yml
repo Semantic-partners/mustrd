@@ -2,7 +2,7 @@
 # `badges` branch and the HTML report to GitHub Pages, under /reports/.
 #
 # Once, in the repo's Settings > Pages, set the source to "GitHub Actions"; or pass
-# `pages: false` to publish the badge only.
+# `pages: false` to publish the badge only (or `badge: ""` for the report only).
 #
 # Show the badge in the README from the badges branch; the raw URL also works in a
 # private repository, because it loads with the reader's own GitHub session:

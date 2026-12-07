@@ -15,7 +15,7 @@ on:
         type: string
         default: mustrd-report
       badge:
-        description: The badge SVG inside that artifact.
+        description: The badge SVG inside that artifact; empty publishes no badge.
         type: string
         default: ontology-fit.svg
       branch:
@@ -39,6 +39,7 @@ jobs:
   # Private repos can't serve a README badge from Pages (GitHub's image proxy gets the
   # login page), so the badge goes to a branch and is shown from its raw URL.
   badge:
+    if: ${{ inputs.badge != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
