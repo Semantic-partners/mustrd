@@ -225,17 +225,20 @@ def static_coverage(config_paths, opts=None, secrets=None, selected_tests=None,
     Returns `coverage`, the template context dict (`covered`, `queried`, `pct`,
     `queried_pct`, ...), or None when no ontology terms are declared.
     """
-    from mustrd.reporting import (ReportOptions, collect_cq_defs, produce_report,
-                                  wants_cq)
+    from mustrd.reporting import ReportOptions, collect_cq_defs, wants_cq
+    from mustrd.config_reports import produce_reports
     opts = opts or ReportOptions(term_coverage=True, cq=True)
+    # Nothing runs here, so no competency question is verified.
+    opts.static = True
     if not opts.ontology_paths:
         opts.ontology_paths = tuple(ontology_paths_from_config(config_paths))
     found = collected or collect_static(config_paths, selected_tests, ignore_focus)
     for lo in found.left_out:
         logger.warning(f"not counted in coverage: {lo['name']}: {lo['reason']}")
     cq_defs = collect_cq_defs(found.spec_paths, found.spec_by_uri) if wants_cq(opts) else []
-    coverage, _ontology_graph, _graph = produce_report(
-        found.all_specs, cq_defs, [], True, opts, terminal_writer=terminal_writer)
+    coverage, _ontology_graph, _graph = produce_reports(
+        found.all_specs, cq_defs, [], True, opts, _config_files(config_paths),
+        terminal_writer=terminal_writer)
     return coverage
 
 
@@ -266,9 +269,10 @@ def run_config(config_paths, secrets=None, selected_tests=None, ignore_focus=Fal
             results.append(result)
             outcome = _outcome(result)
             test_name = f"{getattr(spec, 'spec_file_name', spec.spec_uri)}@{ts}"
-            test_results.append(TestResult(test_name, ts, "mustrd", outcome, True))
             uri = getattr(spec, "spec_uri", None)
             src = getattr(spec, "spec_source_file", None)
+            test_results.append(TestResult(test_name, ts, "mustrd", outcome, True,
+                                           source_file=src))
             run_results.append(RunResult(
                 status=outcome, test_type="mustrd", module="mustrd",
                 class_name=ts, test_name=test_name,
