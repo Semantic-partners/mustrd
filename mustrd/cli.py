@@ -72,6 +72,9 @@ def _add_report_options(parser):
                              "directory, so set this when the page is served from "
                              "somewhere else (e.g. '../' for a report/ subdir). "
                              "Defaults to the GitHub blob URL in Actions.")
+    parser.add_argument("--ontology-fit-badge", default=None, metavar="pathToSvg",
+                        help="Write the ontology fit badge (SVG) to this path. "
+                             "Needs an ontology and a real run (not `coverage`).")
     parser.add_argument("--term-links", choices=("off", "file", "iri"), default="off",
                         help="How to linkify terms in the report.")
     parser.add_argument("--ontology", dest="ontology", action="append", default=None,
@@ -98,6 +101,7 @@ def _report_options(args) -> ReportOptions:
         viewer_title=args.viewer_title,
         viewer_src_base=args.viewer_src_base,
         viewer_sources=args.viewer_sources,
+        fit_badge=args.ontology_fit_badge,
         term_links=args.term_links,
         ontology_paths=_resolve_ontology_paths(args),
     )
@@ -112,6 +116,7 @@ _ARTIFACTS = (
     ("term_coverage_jsonld", "coverage graph (JSON-LD)"),
     ("results_rdf", "results graph (Turtle)"),
     ("results_jsonld", "results graph (JSON-LD)"),
+    ("fit_badge", "ontology fit badge"),
 )
 
 
@@ -164,10 +169,10 @@ def _cmd_report(args):
     # `report` runs specs quietly and emits the report artifacts.
     opts = _report_options(args)
     if not (opts.md_path or wants_coverage(opts) or opts.cq or opts.viewer
-            or opts.results_rdf or opts.results_jsonld):
+            or opts.results_rdf or opts.results_jsonld or opts.fit_badge):
         log.warning("Nothing to report: pass --viewer, --md, --term-coverage, --cq, "
                     "and/or --term-coverage-rdf / --term-coverage-jsonld / "
-                    "--results-rdf / --results-jsonld.")
+                    "--results-rdf / --results-jsonld / --ontology-fit-badge.")
     return _emit(args, review=False)
 
 

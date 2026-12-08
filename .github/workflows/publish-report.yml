@@ -1,0 +1,131 @@
+# Publishes a mustrd report from a caller's CI: the ontology fit badge to a branch of
+# its own, and the HTML report to GitHub Pages. See docs/examples/publish-report.yml.
+#
+# The caller's test job uploads its report folder (the --viewer HTML and the
+# --ontology-fit-badge SVG) as an artifact; this workflow takes it from there.
+# The caller grants `contents: write`, `pages: write` and `id-token: write`.
+
+name: Publish mustrd report
+
+on:
+  workflow_call:
+    inputs:
+      report:
+        description: The artifact holding the report folder.
+        type: string
+        default: mustrd-report
+      badge:
+        description: The badge SVG inside that artifact; empty publishes no badge.
+        type: string
+        default: ontology-fit.svg
+      branch:
+        description: The branch the badge is pushed to. It is overwritten on every run.
+        type: string
+        default: badges
+      pages:
+        description: Deploy the report to GitHub Pages; false publishes only the badge.
+        type: boolean
+        default: true
+      site:
+        description: A folder of the caller's repo to put at the Pages root (optional).
+        type: string
+        default: ""
+      report-path:
+        description: Where the report folder goes on Pages, under the root.
+        type: string
+        default: reports
+
+jobs:
+  # Private repos can't serve a README badge from Pages (GitHub's image proxy gets the
+  # login page), so the badge goes to a branch and is shown from its raw URL.
+  badge:
+    if: ${{ inputs.badge != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Runs push one at a time; a newer one waits instead of cancelling.
+    concurrency:
+      group: mustrd-badge-${{ inputs.branch }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.report }}
+          path: ${{ runner.temp }}/report
+
+      # Inputs reach the script through env, never inlined into it, so a value
+      # cannot inject shell.
+      - name: Push the badge
+        env:
+          BADGE: ${{ runner.temp }}/report/${{ inputs.badge }}
+          BRANCH: ${{ inputs.branch }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A fresh repository with one commit holding only the badge: the branch
+          # carries no history, so force-pushing it never grows the repository.
+          dir="$(mktemp -d)"
+          cp "$BADGE" "$dir/ontology-fit.svg"
+          cd "$dir"
+          git init -q -b "$BRANCH"
+          git add ontology-fit.svg
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Ontology fit badge for ${GITHUB_SHA}"
+          # The token goes in a header, as actions/checkout does, not in the URL;
+          # GITHUB_SERVER_URL also covers GitHub Enterprise Server.
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+              push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+
+  # Builds the Pages site: the caller's `site` folder at the root, then the report
+  # under `report-path` (the report wins where both have the same file).
+  pages:
+    if: ${{ inputs.pages }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The caller's repo is only needed for its site folder.
+      - uses: actions/checkout@v5
+        if: ${{ inputs.site != '' }}
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.report }}
+          path: ${{ runner.temp }}/report
+
+      - name: Build the site
+        env:
+          SITE: ${{ inputs.site }}
+          REPORT: ${{ runner.temp }}/report
+          REPORT_PATH: ${{ inputs.report-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p "_site/$REPORT_PATH"
+          if [ -n "$SITE" ]; then cp -r "$SITE/." _site/; fi
+          cp -r "$REPORT/." "_site/$REPORT_PATH/"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site/
+
+  # A separate job, so the uploaded site is listed by the time deploy-pages looks it up.
+  deploy:
+    needs: pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; a newer run waits instead of cancelling one in progress.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -9,12 +9,14 @@ stable minted IRIs — no blank nodes — so successive runs merge and diff clea
 The vocabulary is `mustrd/model/coverage-ontology.ttl`.
 """
 import os
+import re
 
 from rdflib import Graph, URIRef, Literal, RDF, RDFS, OWL, XSD
 from rdflib.namespace import SKOS
 
 from mustrd.namespace import MUST, CQ, COV, DQV, PROV
 from mustrd.ontology import local_name, slug
+from mustrd.cq import ontology_fit
 
 _BASE = "https://mustrd.org/coverage/"
 _AGENT = URIRef("https://mustrd.org/#tool")
@@ -32,8 +34,9 @@ def _relpath(p):
 
 
 def _local(iri) -> str:
-    """A slugged local name, for minting a stable IRI segment from a term/IRI."""
-    return slug(local_name(iri))
+    """The IRI's last path segment and local name, slugged, for minting a stable IRI
+    (.../element/CQ-01 -> element/CQ-01), so that names alike in two namespaces stay apart."""
+    return "/".join(slug(part) for part in re.split("[/#]", str(iri))[-2:])
 
 
 def _run_provenance(g, run, prov):
@@ -100,6 +103,12 @@ def _add_measurements(g, run, run_slug, subjects, coverage):
     if coverage.get("has_cq"):
         measurement("termCoverageByCompetencyQuestions",
                     COV.termCoverageByCompetencyQuestions, coverage.get("cq_ratio", 0.0))
+        # Static coverage credits specs without running them, so it verifies nothing.
+        if not coverage.get("static"):
+            fit = ontology_fit(coverage)
+            measurement("competencyQuestionsVerified", COV.competencyQuestionsVerified,
+                        fit["cqs"])
+            measurement("ontologyFit", COV.ontologyFit, fit["fit"])
 
 
 def _add_term_records(g, run, run_slug, coverage):
@@ -196,7 +205,8 @@ def _add_cq_assertions(g, run, cq, tests, term_ontology, ont_uris):
             continue
         spec = URIRef(t["uri"])
         g.add((cq, CQ.cqSpec, spec))
-        a = URIRef(f"{run}/assertion/{_local(cq)}/{_local(t['uri'])}")
+        # The spec's namespace is left out: it is usually the competency question's.
+        a = URIRef(f"{run}/assertion/{_local(cq)}/{slug(local_name(t['uri']))}")
         g.add((a, RDF.type, COV.Assertion))
         g.add((a, COV.onCompetencyQuestion, cq))
         g.add((a, COV.onTest, spec))

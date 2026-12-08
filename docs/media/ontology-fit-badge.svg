@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="248" height="20" role="img" aria-label="ontology fit: 62% (terms 78%, CQs 50%)">
+  <title>ontology fit: 62% (terms 78%, CQs 50%)</title>
+  <linearGradient id="s" x2="0" y2="100%">
+    <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+    <stop offset="1" stop-opacity=".1"/>
+  </linearGradient>
+  <clipPath id="r"><rect width="248" height="20" rx="3" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="76" height="20" fill="#555"/>
+    <rect x="76" width="172" height="20" fill="#fe7d37"/>
+    <rect width="248" height="20" fill="url(#s)"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="38.0" y="15" fill="#010101" fill-opacity=".3">ontology fit</text>
+    <text x="38.0" y="14">ontology fit</text>
+    <text x="162.0" y="15" fill="#010101" fill-opacity=".3">62% (terms 78%, CQs 50%)</text>
+    <text x="162.0" y="14">62% (terms 78%, CQs 50%)</text>
+  </g>
+</svg>
