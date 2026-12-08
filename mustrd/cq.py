@@ -10,6 +10,7 @@ A **CQ definition** (built by the pytest plugin) is a dict:
     {id, name, question, questions, source_file, specs (linked spec dicts),
      missing_specs (unresolvable cqSpec IRIs)}
 """
+import math
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -169,3 +170,28 @@ def cq_facts(cq_defs: List[dict]) -> dict:
     return {"per_cq": _per_cq_entries(kept, usage_by_uri),
             "duplicate_cqs": duplicate_cqs, "spec_usage": spec_usage,
             "prefixes": prefixes}
+
+
+def cq_verified_ratio(per_cq, duplicate_cqs):
+    """Share (0..1) of CQs with at least one linked test, all passing. Counted
+    as the viewer does: duplicates count as not verified."""
+    verified = {}
+    for e in per_cq:
+        if e.get("id"):
+            tests = [t for t in e.get("tests", []) if t.get("uri")]
+            verified[e["id"]] = bool(tests) and all(t.get("status") == "passed"
+                                                    for t in tests)
+    for d in duplicate_cqs:
+        for c in d.get("cqs", []):
+            if c.get("id"):
+                verified.setdefault(c["id"], False)
+    return sum(verified.values()) / len(verified) if verified else 0.0
+
+
+def ontology_fit(coverage):
+    """{terms, cqs, fit}: CQ term coverage, CQs verified, and their geometric
+    mean (ADR 0008)."""
+    terms = coverage.get("cq_ratio", 0.0)
+    cqs = cq_verified_ratio(coverage.get("per_cq", []),
+                            coverage.get("duplicate_cqs", []))
+    return {"terms": terms, "cqs": cqs, "fit": math.sqrt(terms * cqs)}
