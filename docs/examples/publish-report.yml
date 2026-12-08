@@ -37,7 +37,11 @@ jobs:
       - run: pip install mustrd==<version>
 
       # The report and badge are written even when a spec fails, so a failure
-      # lowers the score.
+      # lowers the score. For several configs, as in the header:
+      #   pytest ontologies --mustrd --config 'ontologies/*/mustrd-config.ttl' \
+      #     --viewer='build/report/{config}/index.html' \
+      #     --ontology-fit-badge='build/report/{config}/ontology-fit.svg'
+      # Put a test path such as `ontologies` first: --config takes every file after it.
       - run: |
           pytest --mustrd --config mustrd-config.ttl \
             --viewer=build/report/index.html \

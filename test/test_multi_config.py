@@ -282,7 +282,7 @@ def test_placeholder_writes_each_config_and_all(fit_suite, capsys):
     assert label_colour(out / "all" / "fit.svg") == "#1e3a8a"
     assert label_colour(out / "claims" / "fit.svg") == "#555"
     printed = capsys.readouterr().out
-    assert "finance: ontology fit: " in printed and "claims: ontology fit: " in printed
+    assert all(f"{c}: ontology fit: " in printed for c in ("finance", "claims", "all"))
     assert f"wrote {out / 'all' / 'fit.svg'}" in printed
 
 

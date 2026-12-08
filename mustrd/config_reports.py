@@ -111,6 +111,8 @@ def produce_reports(all_specs, cq_defs, test_results, last_is_mustrd, opts,
             run_results=[r for r in run_results or [] if mine(r.source_file, r.spec_uri)],
             # The fit line says which config it is for.
             line_writer=lambda line: line_writer(f"{name}: {line}"))
+    # The pooled fit line is named too, when there are per-config ones.
+    pooled_writer = (lambda line: line_writer(f"{ALL}: {line}")) if configs else line_writer
     return produce_report(all_specs, cq_defs, test_results, last_is_mustrd, pooled,
                           terminal_writer=terminal_writer, run_results=run_results,
-                          line_writer=line_writer)
+                          line_writer=pooled_writer)
