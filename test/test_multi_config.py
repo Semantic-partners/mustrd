@@ -291,7 +291,7 @@ def test_each_config_has_its_own_specs_cqs_and_ontology(fit_suite, capsys):
     out = root / "out"
     main(["report", "--config", str(root), "--cq", "--term-coverage",
           "--md", str(out / "{config}.md")])
-    finance, claims, pooled = ((out / f"{c}.md").read_text()
+    finance, claims, pooled = ((out / f"{c}.md").read_text(encoding="utf-8")
                                for c in ("finance", "claims", "all"))
     # finance: one of its two terms used; claims: its one term; pooled: 1 of 2.
     assert "Overall: 1/2 terms" in finance
@@ -310,7 +310,7 @@ def test_static_coverage_per_config_writes_no_badges(fit_suite, capsys):
     assert main(["coverage", "--config", str(root), "--md", str(out / "{config}.md"),
                  "--ontology-fit-badge", str(out / "{config}.svg")]) == 0
     assert sorted(p.name for p in out.iterdir()) == ["all.md", "claims.md", "finance.md"]
-    assert "Overall: 1/2 terms" in (out / "finance.md").read_text()
+    assert "Overall: 1/2 terms" in (out / "finance.md").read_text(encoding="utf-8")
 
 
 def test_a_config_named_all_is_an_error(suite):
@@ -353,5 +353,5 @@ def test_a_spec_in_code_names_its_config(fit_suite):
     result = pytest_in(root, "test_code.py", f"--config={GLOB}", "--cq",
                        "--md=out/{config}.md")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "Which values are in code?" in (root / "out" / "claims.md").read_text()
-    assert "Which values are in code?" not in (root / "out" / "finance.md").read_text()
+    assert "Which values are in code?" in (root / "out" / "claims.md").read_text(encoding="utf-8")
+    assert "Which values are in code?" not in (root / "out" / "finance.md").read_text(encoding="utf-8")
