@@ -276,7 +276,7 @@ def test_placeholder_writes_each_config_and_all(fit_suite, capsys):
     assert main(["report", "--config", str(root), "--cq", "--term-coverage",
                  "--md", str(out / "{config}/report.md"),
                  "--ontology-fit-badge", str(out / "{config}/fit.svg")]) == 0
-    assert sorted(str(p.relative_to(out)) for p in out.rglob("*.*")) == [
+    assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*.*")) == [
         f"{c}/{f}" for c in ("all", "claims", "finance") for f in ("fit.svg", "report.md")]
     # Only the pooled badge has the dark-blue label.
     assert label_colour(out / "all" / "fit.svg") == "#1e3a8a"
