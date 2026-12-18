@@ -7,6 +7,7 @@ The specs live in the repo, not in tmp_path, so coverage records them at a path 
 from pathlib import Path
 
 import pytest
+from rdflib import Graph, Literal, Namespace
 
 from mustrd.mustrdTestPlugin import MustrdTestPlugin
 
@@ -29,3 +30,14 @@ def test_code_specs_report_coverage_and_competency_questions(tmp_path):
     assert "2 competency questions — 2 with a test, 0 without." in text
     assert "What are the movie titles?" in text and "test_titles" in text
     assert "How long is each movie?" in text and "test_runtimes_fails" in text
+
+
+def test_given_takes_a_graph(mustrd_spec):
+    ex = Namespace("https://example.org/")
+    graph = Graph().parse(data='@prefix ex: <https://example.org/> . ex:m1 ex:title "The Movie" .', format="turtle")
+    mustrd_spec.given(graph)
+    graph.add((ex.m2, ex.title, Literal("Added later")))  # given(...) copied the graph
+    # ex: is the graph's own prefix: no mustrd_spec_prefixes needed.
+    mustrd_spec.when("SELECT ?title WHERE { ?movie ex:title ?title }")
+    mustrd_spec.then([("The Movie",)])
+    assert mustrd_spec.record.when[0].value.startswith("PREFIX ex: <https://example.org/>")
