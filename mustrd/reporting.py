@@ -148,9 +148,10 @@ def _link_report_refs(coverage, href):
 # ---------------------------------------------------------------------------
 # Spec-dict projection (shared input shape for coverage).
 # ---------------------------------------------------------------------------
-def coverage_spec(spec, outcome, test_name):
+def coverage_spec(spec, outcome, test_name, config=None):
     """Project a mustrd Specification + its outcome string into the plain dict
-    compute_coverage consumes. `outcome` is 'passed' / 'failed' / 'skipped'."""
+    compute_coverage consumes. `outcome` is 'passed' / 'failed' / 'skipped';
+    `config` is the :hasPytestPath of the config that ran it, if any."""
     when = getattr(spec, 'when', None)
     # `when` may be a single WhenSpec or a list of them.
     when_list = when if isinstance(when, list) else ([when] if when is not None else [])
@@ -169,8 +170,9 @@ def coverage_spec(spec, outcome, test_name):
         "given": _as_triples(getattr(spec, 'given', None)),
         "queries": queries,
         "source_file": getattr(spec, 'spec_source_file', None),
-        # Set by a spec in code that names its config (see mustrd.pytest_spec).
-        "config": getattr(spec, 'config', None),
+        # The config it reports under: the one a spec in code names (see
+        # mustrd.pytest_spec), else the one that ran it.
+        "config": getattr(spec, 'config', None) or config,
     }
 
 
@@ -233,6 +235,8 @@ def cq_defs_from_specs(specs, spec_by_uri):
                 "id": f"urn:cq:{cq_id}", "name": cq_id, "question": question,
                 "questions": [question], "source_file": spec.spec_source_file,
                 "specs": [], "missing_specs": [],
+                # A question in code goes with the config its test names.
+                "config": getattr(spec, "config", None),
             })
             cq["specs"].append(spec_by_uri[str(spec.spec_uri)])
     return list(defs.values())

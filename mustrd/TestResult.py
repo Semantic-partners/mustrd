@@ -44,9 +44,11 @@ class TestResult:
     test_link: str = None
     module_link: str = None
     source_file: str = None     # the spec file, to split a `{config}` report by
+    config: str = None          # the config (:hasPytestPath) it ran under, if any
 
     def __init__(self, test_name: str, class_name: str, module_name: str, status: str, is_mustrd: bool,
-                 test_link: str = None, module_link: str = None, source_file: str = None):
+                 test_link: str = None, module_link: str = None, source_file: str = None,
+                 config: str = None):
         self.test_name = test_name
         self.class_name = class_name
         self.module_name = module_name
@@ -56,6 +58,7 @@ class TestResult:
         self.test_link = test_link
         self.module_link = module_link
         self.source_file = source_file
+        self.config = config
 
 
 @dataclass

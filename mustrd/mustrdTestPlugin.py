@@ -579,9 +579,12 @@ class MustrdTestPlugin:
             spec = getattr(test_conf, 'spec', None)
             spec_uri = getattr(spec, 'spec_uri', None) if spec is not None else None
             spec_src = getattr(spec, 'spec_source_file', None) if spec is not None else None
+            # The config it reports under: the one a spec in code names, else the
+            # one that built it.
+            config = getattr(spec, 'config', None) or getattr(test_conf, 'mustrd_config', None)
             test_result = TestResult(
                 test_name, class_name, module_name, result.outcome, is_mustrd,
-                source_file=spec_src,
+                source_file=spec_src, config=config,
             )
             test_results.append(test_result)
 
@@ -597,10 +600,11 @@ class MustrdTestPlugin:
                 spec_file_name=getattr(spec, 'spec_file_name', None) if spec is not None else None,
                 source_file=str(spec_src) if spec_src is not None else None,
                 duration=getattr(result, 'duration', None),
+                config=config,
             ))
 
             if spec is not None:
-                cspec = coverage_spec(spec, result.outcome, test_name)
+                cspec = coverage_spec(spec, result.outcome, test_name, config=config)
                 all_specs.append(cspec)
                 if cspec.get("uri"):
                     spec_by_uri[cspec["uri"]] = cspec
@@ -835,14 +839,17 @@ def build_spec_items(parent, entries, mustrd_plugin):
     """The MustrdItems for `(spec, pytest_path)` entries, named uniquely within the
     parent. A duplicate node ID is a test neither pytest nor an editor can address,
     so names that clash are qualified until they don't."""
-    for name, spec in _unique_names(entries):
+    for name, spec, pytest_path in _unique_names(entries):
         item = MustrdItem.from_parent(parent, name=name, spec=spec)
+        # The config that built it, so a `{config}` report keeps it apart from the
+        # same spec run by another config over the same spec path.
+        item.mustrd_config = pytest_path
         mustrd_plugin.items.append(item)
         yield item
 
 
 def _unique_names(entries):
-    """`(name, spec)` for each entry. Qualification is applied to every member of a
+    """`(name, spec, pytest_path)` for each entry. Qualification is applied to every member of a
     clashing group rather than to the later ones, so a name doesn't depend on
     collection order — and so two tests that differ only by which config produced
     them are both named for their config, not one of them arbitrarily."""
@@ -852,12 +859,12 @@ def _unique_names(entries):
              for n, (_, path) in zip(names, entries)]
     used = {}
     out = []
-    for name, (spec, _) in zip(names, entries):
+    for name, (spec, path) in zip(names, entries):
         # Still not unique (two configs sharing a pytest_path, say) — fall back to
         # an ordinal, which at least addresses the test.
         seen = used.get(name, 0) + 1
         used[name] = seen
-        out.append((name if seen == 1 else f"{name}#{seen}", spec))
+        out.append((name if seen == 1 else f"{name}#{seen}", spec, path))
     return out
 
 

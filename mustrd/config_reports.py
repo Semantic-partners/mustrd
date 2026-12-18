@@ -80,6 +80,38 @@ def _inside(path, spec_paths):
                               for p in spec_paths)
 
 
+def _belongs(config, path, name, spec_paths):
+    """Whether a spec, result or competency question counts towards config `name`.
+    The config it carries decides: the one that ran it, or the one a spec in code
+    names. Two configs may share a spec path (one per triple store, say), so the
+    file alone cannot tell their results apart. Only what carries no config falls
+    back to where its file lies."""
+    return config == name if config else _inside(path, spec_paths)
+
+
+def _scoped(name, spec_paths, all_specs, cq_defs, test_results, run_results):
+    """(specs, cq defs, test results, run results) for one config's report."""
+    specs = [s for s in all_specs
+             if _belongs(s.get("config"), s.get("source_file"), name, spec_paths)]
+    own = {s["uri"]: s for s in specs if s.get("uri")}
+    cqs = [c for c in cq_defs
+           if _belongs(c.get("config"), c.get("source_file"), name, spec_paths)]
+    # A CQ's linked specs were resolved over the whole run, where a spec two
+    # configs share is whichever ran last: link this config's own run instead.
+    cqs = [{**c, "specs": [own.get(s.get("uri"), s) for s in c["specs"]]} for c in cqs]
+    # A config's CQs bring the specs they link from other configs, so the report
+    # does not show their tests as missing.
+    linked = {s["uri"]: s for c in cqs for s in c["specs"]
+              if s.get("uri") and s["uri"] not in own}
+    specs += [s for s in all_specs if s.get("uri") in linked and s is linked[s["uri"]]]
+    tests = [t for t in test_results
+             if _belongs(getattr(t, "config", None), t.source_file, name, spec_paths)]
+    runs = [r for r in run_results
+            if _belongs(r.config, r.source_file, name, spec_paths)
+            or (r.spec_uri in linked and r.config == linked[r.spec_uri].get("config"))]
+    return specs, cqs, tests, runs
+
+
 def produce_reports(all_specs, cq_defs, test_results, last_is_mustrd, opts,
                     config_files, terminal_writer=None, run_results=None,
                     line_writer=print):
@@ -92,23 +124,10 @@ def produce_reports(all_specs, cq_defs, test_results, last_is_mustrd, opts,
             logger.error(f"{s['name']}: mustrd_spec_config '{s['config']}' is not a config; "
                          f"known: {', '.join(names)}")
     for name, config_opts, spec_paths in configs:
-        # A spec in code that names this config brings its file, so the file's
-        # tests and competency questions count here too.
-        spec_paths = spec_paths + [s["source_file"] for s in all_specs
-                                   if s.get("config") == name]
-        cqs = [c for c in cq_defs if _inside(c["source_file"], spec_paths)]
-        # A config's CQs bring the specs they link, also from other configs, so the
-        # report does not show their tests as missing.
-        linked = {s["uri"] for c in cqs for s in c["specs"]}
-
-        def mine(path, uri):
-            return _inside(path, spec_paths) or uri in linked
+        specs, cqs, tests, runs = _scoped(name, spec_paths, all_specs, cq_defs,
+                                          test_results, run_results or [])
         produce_report(
-            [s for s in all_specs if mine(s.get("source_file"), s.get("uri"))],
-            cqs,
-            [t for t in test_results if _inside(t.source_file, spec_paths)],
-            last_is_mustrd, config_opts,
-            run_results=[r for r in run_results or [] if mine(r.source_file, r.spec_uri)],
+            specs, cqs, tests, last_is_mustrd, config_opts, run_results=runs,
             # The fit line says which config it is for.
             line_writer=lambda line: line_writer(f"{name}: {line}"))
     # The pooled fit line is named too, when there are per-config ones.

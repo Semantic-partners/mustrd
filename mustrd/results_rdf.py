@@ -34,6 +34,7 @@ class RunResult:
     spec_file_name: str = None
     source_file: str = None
     duration: float = None      # wall-clock seconds
+    config: str = None          # the config (:hasPytestPath) it ran under, if any
 
 
 def results_graph(run_results, run_slug="local", git_sha=None, repo_url=None,

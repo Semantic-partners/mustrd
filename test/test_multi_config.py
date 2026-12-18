@@ -359,3 +359,62 @@ def test_a_spec_in_code_names_its_config(fit_suite):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Which values are in code?" in (root / "out" / "claims.md").read_text(encoding="utf-8")
     assert "Which values are in code?" not in (root / "out" / "finance.md").read_text(encoding="utf-8")
+
+
+def _two_configs_on_one_spec_path(root: Path):
+    """finance, twice over its one spec path: `good` reads data that passes the
+    spec, `bad` data that fails it — as two triple stores holding different data
+    would."""
+    (root / "ontology" / "bad-data").mkdir()
+    (root / "ontology" / "bad-data" / "simple.ttl").write_text(
+        DATA.replace('"one"', '"two"'))
+    config = root / "ontology" / "finance" / "tests" / "mustrdconfig.ttl"
+    config.write_text(CONFIG.format(name="good", pytest_path="good") + "\n"
+                      + CONFIG.format(name="bad", pytest_path="bad")
+                      .replace("../../shared", "../../bad-data")
+                      .split("\n", 2)[2])     # one file: the prefixes once
+    return config
+
+
+def test_configs_sharing_a_spec_path_keep_their_own_results(suite):
+    root, _ = suite
+    config = _two_configs_on_one_spec_path(root)
+    out = root / "out"
+    assert main(["report", "--config", str(config), "--md", str(out / "{config}.md"),
+                 "--results-rdf", str(out / "{config}.ttl")]) == 1
+    from rdflib import Graph
+    from mustrd.namespace import COV
+    for name, outcome in (("good", COV.Passed), ("bad", COV.Failed)):
+        g = Graph().parse(out / f"{name}.ttl")
+        assert set(g.objects(None, COV.resultOutcome)) == {outcome}, name
+    # The pooled report holds both.
+    g = Graph().parse(out / "all.ttl")
+    assert set(g.objects(None, COV.resultOutcome)) == {COV.Passed, COV.Failed}
+
+
+def test_pytest_configs_sharing_a_spec_path_keep_their_own_results(suite):
+    root, _ = suite
+    config = _two_configs_on_one_spec_path(root)
+    result = pytest_in(root, f"--config={config}", "--results-rdf=out/{config}.ttl")
+    assert "1 failed, 1 passed" in result.stdout, result.stdout + result.stderr
+    from rdflib import Graph
+    from mustrd.namespace import COV
+    for name, outcome in (("good", COV.Passed), ("bad", COV.Failed)):
+        g = Graph().parse(root / "out" / f"{name}.ttl")
+        assert set(g.objects(None, COV.resultOutcome)) == {outcome}, name
+
+
+def test_the_config_a_spec_in_code_names_wins_over_its_folder(fit_suite):
+    root, _ = fit_suite
+    # Under finance's spec path, but it names claims: it counts for claims only.
+    code = root / "ontology" / "finance" / "specs" / "test_code.py"
+    code.write_text(CODE_SPEC)
+    result = pytest_in(root, str(code), f"--config={GLOB}", "--cq",
+                       "--md=out/{config}.md", "--results-rdf=out/{config}.ttl")
+    assert result.returncode == 0, result.stdout + result.stderr
+    out = root / "out"
+    assert "Which values are in code?" in (out / "claims.md").read_text(encoding="utf-8")
+    assert "Which values are in code?" not in (out / "finance.md").read_text(encoding="utf-8")
+    assert "test_value" in (out / "claims.ttl").read_text(encoding="utf-8")
+    # finance ran nothing, so it has no results graph at all.
+    assert not (out / "finance.ttl").exists()
