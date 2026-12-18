@@ -60,7 +60,8 @@ jobs:
 
       # The push below replaces the branch with one commit, so a typo such as
       # `branch: master` would wipe the caller's history. Refuse the default branch
-      # and any protected one before anything is pushed.
+      # and any protected one before anything is pushed. Server-side rulesets
+      # still apply to the push itself; this step does not read them.
       - name: Check the badge branch
         env:
           BRANCH: ${{ inputs.branch }}
@@ -69,6 +70,15 @@ jobs:
           set -euo pipefail
           git check-ref-format --branch "$BRANCH" >/dev/null \
             || { echo "::error::'$BRANCH' is not a valid branch name"; exit 1; }
+          # `#`, `?` and `%` would change which branch the API call below asks
+          # about (`branches/a#b` asks about `a`), so refuse them outright.
+          case "$BRANCH" in
+            *'#'* | *'?'* | *'%'*)
+              echo "::error::branch '$BRANCH' contains '#', '?' or '%'; use another name"
+              exit 1 ;;
+          esac
+          # Each path segment URL-encoded anyway; the `/`s stay.
+          encoded="$(jq -rn --arg b "$BRANCH" '$b | split("/") | map(@uri) | join("/")')"
           default="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
           if [ "$BRANCH" = "$default" ]; then
             echo "::error::branch '$BRANCH' is the default branch; the badge job force-pushes, so it will not write there"
@@ -76,7 +86,7 @@ jobs:
           fi
           # 404 means the branch does not exist yet: the first run creates it.
           # Any other failure stops the job rather than push blind.
-          if protected="$(gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" --jq .protected 2>"$RUNNER_TEMP/err.txt")"; then
+          if protected="$(gh api "repos/$GITHUB_REPOSITORY/branches/$encoded" --jq .protected 2>"$RUNNER_TEMP/err.txt")"; then
             if [ "$protected" = "true" ]; then
               echo "::error::branch '$BRANCH' is protected; the badge job force-pushes, so it will not write there"
               exit 1
