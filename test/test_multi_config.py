@@ -7,6 +7,7 @@ whole from the CLI and from pytest. The fixture is laid out as
     ontology/<domain>/specs/<domain>.mustrd.ttl
     ontology/shared/simple.ttl
 """
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 import sys
@@ -418,3 +419,27 @@ def test_the_config_a_spec_in_code_names_wins_over_its_folder(fit_suite):
     assert "test_value" in (out / "claims.ttl").read_text(encoding="utf-8")
     # finance ran nothing, so it has no results graph at all.
     assert not (out / "finance.ttl").exists()
+
+
+@pytest.mark.parametrize("pytest_path, problem", [
+    ("All", "share a folder with 'all'"),           # one folder on macOS and Windows
+    ("./all", "share a folder with 'all'"),
+    ("all/", "share a folder with 'all'"),
+    ("ALL/x", "share a folder with 'all'"),
+    ("../../escape", "has a '..'"),
+    ("a/../../b", "has a '..'"),
+    ("/tmp/escape", "absolute path"),
+    ("C:/escape", "absolute path")])
+def test_a_config_name_that_leaves_its_folder_is_an_error(suite, pytest_path, problem):
+    root, _ = suite
+    domain(root, "policy", pytest_path=pytest_path)
+    with pytest.raises(SystemExit, match=re.escape(problem)):
+        main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")])
+    assert not (root / "out").exists()
+
+
+def test_a_nested_config_name_is_fine(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="col1/test1/rdflib")
+    assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
+    assert (root / "out" / "col1" / "test1" / "rdflib" / "r.md").exists()

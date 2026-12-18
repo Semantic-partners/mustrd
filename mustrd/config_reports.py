@@ -5,9 +5,10 @@ writes a report for each config, named by its :hasPytestPath, plus the pooled re
 over all configs as `all`. Without it, there is one pooled report, as before.
 """
 import logging
+import re
 from collections import defaultdict
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from mustrd.config import parse_config
 from mustrd.reporting import VIEWER_TITLE, produce_report
@@ -27,18 +28,37 @@ def per_config(opts) -> bool:
     return any("{config}" in (getattr(opts, name) or "") for name in OUTPUT_PATHS)
 
 
+def _name_problem(name):
+    """Why `name` cannot name a report folder, or None. It goes into output paths,
+    so it must stay under them and must not land on the pooled report: no absolute
+    path, no `..`, and no first folder `all` in any case (`All`, `./all`, `all/`),
+    since macOS and Windows file systems do not tell `All` from `all`."""
+    if name is None:
+        return "a {config} report needs a mustrdTest:hasPytestPath to name it"
+    if PurePosixPath(name).anchor or PureWindowsPath(name).anchor:
+        return f"'{name}' is an absolute path; a {{config}} name must stay under the output path"
+    parts = [p for p in re.split(r"[/\\]", name) if p not in ("", ".")]
+    if ".." in parts:
+        return f"'{name}' has a '..'; a {{config}} name must stay under the output path"
+    if not parts:
+        return f"'{name}' names no folder"
+    if parts[0].casefold() == ALL:
+        return (f"'{name}' would share a folder with '{ALL}' (the report over all "
+                f"configs); give it another mustrdTest:hasPytestPath, other than '{ALL}'")
+    return None
+
+
 def config_scopes(config_files) -> dict:
     """{name: (spec paths, ontology paths)} for each config. Raises ValueError for a
-    config with no :hasPytestPath, or one named `all`."""
+    config whose :hasPytestPath cannot name a report (see _name_problem)."""
     # MustrdTests in one file may share a pytest path: their paths are pooled.
     scopes = defaultdict(lambda: ([], []))
     for config_file in config_files:
         for test_config in parse_config(config_file):
             name = test_config.pytest_path
-            if name in (None, ALL):
-                raise ValueError(
-                    f"{config_file}: a {{config}} report needs a mustrdTest:hasPytestPath "
-                    f"to name it, other than '{ALL}' (the report over all configs).")
+            problem = _name_problem(name)
+            if problem:
+                raise ValueError(f"{config_file}: {problem}.")
             spec_paths, ontology_paths = scopes[name]
             spec_paths.append(test_config.spec_path)
             ontology_paths.extend(test_config.ontology_paths)
