@@ -218,3 +218,34 @@ def test_plugin_writes_no_badge_when_pytest_path_leaves_a_config_out(example, tm
                  "--ontology-fit-badge=fit.svg", "--pytest-path=rdflib"])
     assert not (tmp_path / "fit.svg").exists()
     assert "--pytest-path left out other" in capsys.readouterr().out
+
+
+MAYOR = EXAMPLE / "specs" / "mayor-of-rotterdam.mustrd.ttl"
+
+
+@pytest.mark.parametrize("narrowing", [[str(MAYOR)], [f"{MAYOR}::mayorOfRotterdam@RdfLib"]])
+def test_plugin_writes_no_badge_when_narrowed_to_a_spec_file(tmp_path, monkeypatch, capsys,
+                                                             narrowing):
+    # Selection by spec file narrows which specs are built, so nothing shows as
+    # deselected; the badge read 24% here against 62% for the whole suite.
+    monkeypatch.chdir(tmp_path)
+    pytest.main([*narrowing, "-p", "no:cacheprovider", "--mustrd", f"--config={CONFIG}",
+                 "--ontology-fit-badge=fit.svg"])
+    assert not (tmp_path / "fit.svg").exists()
+    assert "the run was partial (narrowed to mayor-of-rotterdam.mustrd.ttl)" in \
+        capsys.readouterr().out
+
+
+def test_plugin_writes_no_badge_when_a_test_errors_in_setup(example, tmp_path, monkeypatch,
+                                                           capsys):
+    (example / "conftest.py").write_text(
+        "def pytest_runtest_setup(item):\n"
+        "    if 'mayor' in item.name:\n"
+        "        raise RuntimeError('no store')\n")
+    monkeypatch.chdir(tmp_path)
+    pytest.main([str(example), "-p", "no:cacheprovider", "--mustrd",
+                 f"--config={example / 'mustrd-config.ttl'}", "--ontology-fit-badge=fit.svg"])
+    assert not (tmp_path / "fit.svg").exists()
+    out = capsys.readouterr().out
+    assert "1 mustrd test(s) errored in setup: mayorOfRotterdam@RdfLib" in out
+    assert "partial" not in out

@@ -205,7 +205,8 @@ def pytest_addoption(parser):
         help="Write the ontology fit badge (SVG) to this path. Written even when "
              "tests fail; nothing is written without an ontology (:hasOntologyPath) "
              "or competency questions, with --coverage-only, or when the run is "
-             "partial (-k, -m, a node id, --pytest-path, -x, or interrupted).",
+             "partial (-k, -m, a node id or spec file, a path that leaves a config "
+             "out, --pytest-path, -x, or interrupted) or a mustrd test errors in setup.",
     )
     group.addoption(
         "--coverage-only",
@@ -308,6 +309,9 @@ class MustrdTestPlugin:
         self.ontology_paths = []
         self.items = []
         self.filtered_out = []      # pytest paths of configs --pytest-path left out
+        self.collected_configs = set()  # config files collected (resolved paths)
+        self.setup_errors = []      # mustrd tests that errored in setup
+        self.deselected_code_specs = 0  # specs in code deselected (-k, -m)
         self.selected_tests = []
         self.selected_nodeids = []
 
@@ -421,6 +425,7 @@ class MustrdTestPlugin:
             logger.debug(f"Skipping non-matching-config file: {file_path}")
             return None
 
+        self.collected_configs.add(file_path.resolve())
         mustrd_file = MustrdFile.from_parent(parent, path=file_path, mustrd_plugin=self)
         mustrd_file.mustrd_plugin = self
         return mustrd_file
@@ -490,6 +495,16 @@ class MustrdTestPlugin:
             # skipped. A setup report that passed is ignored — the call report
             # that follows carries the real outcome.
             item.session.results[item] = result
+        elif result.when == "setup" and result.outcome == "failed" and _is_mustrd_test(item):
+            # Never reaches the call phase either; the fit badge must know.
+            self.setup_errors.append(item)
+
+    def pytest_deselected(self, items):
+        # MustrdItems not run show up against self.items; specs in code have no
+        # such list, so count them as they go.
+        self.deselected_code_specs += sum(
+            1 for item in items
+            if not isinstance(item, MustrdItem) and _is_mustrd_test(item))
 
     # Take all the test results in session, parse them, and generate the md file.
     def pytest_sessionfinish(self, session: Session, exitstatus):
@@ -510,10 +525,9 @@ class MustrdTestPlugin:
 
         # A partial run would publish a lower fit: the CQs whose tests did not run
         # count as unverified. So no badge, and say why.
-        partial = self._partial_run(session, exitstatus) if opts.fit_badge else None
-        if partial:
-            self._write_line(session.config,
-                             f"ontology fit: no badge written, the run was partial ({partial})")
+        why_not = self._no_badge_reason(session, exitstatus) if opts.fit_badge else None
+        if why_not:
+            self._write_line(session.config, f"ontology fit: no badge written, {why_not}")
             opts.fit_badge = None
 
         # Competency questions are first-class cq:CompetencyQuestion nodes found
@@ -531,17 +545,38 @@ class MustrdTestPlugin:
             line_writer=lambda line: self._write_line(session.config, line),
         )
 
+    def _no_badge_reason(self, session, exitstatus):
+        """Why the fit badge would be wrong for this run, or None: a mustrd test
+        errored in setup, or the run did not cover every mustrd spec in the configs."""
+        if self.setup_errors:
+            return (f"{len(self.setup_errors)} mustrd test(s) errored in setup: "
+                    f"{', '.join(item.name for item in self.setup_errors[:3])}"
+                    f"{', …' if len(self.setup_errors) > 3 else ''}")
+        partial = self._partial_run(session, exitstatus)
+        return f"the run was partial ({partial})" if partial else None
+
     def _partial_run(self, session, exitstatus):
         """Why the run did not cover every mustrd spec in the configs, or None:
-        interrupted, narrowed by --pytest-path, or mustrd tests that did not run
-        (deselected by -k, -m or a node id, or cut short by -x)."""
+        interrupted; narrowed to spec files or node ids; path arguments that leave
+        a config out; --pytest-path; or mustrd tests that did not run (deselected
+        by -k or -m, or cut short by -x)."""
         if exitstatus == pytest.ExitCode.INTERRUPTED:
             return "interrupted"
+        if self.selected_tests:
+            return f"narrowed to {', '.join(p.name for p in self.selected_tests)}"
+        left_out = [str(f) for f in self.test_config_files
+                    if f.resolve() not in self.collected_configs]
+        if left_out:
+            return f"the path arguments leave out {', '.join(left_out)}"
         if self.filtered_out:
             return f"--pytest-path left out {', '.join(map(str, self.filtered_out))}"
         not_run = sum(1 for item in self.items if item not in session.results)
+        not_run += self.deselected_code_specs + sum(
+            1 for item in session.items
+            if not isinstance(item, MustrdItem) and _is_mustrd_test(item)
+            and item not in session.results)
         if not_run:
-            return f"{not_run} of {len(self.items)} mustrd tests did not run"
+            return f"{not_run} mustrd test(s) did not run"
         return None
 
     def _report_options(self):
@@ -857,6 +892,11 @@ def failure_headline(error) -> str:
         if line.startswith("Expected "):
             return line
     return lines[0] if lines else type(error).__name__
+
+
+def _is_mustrd_test(item):
+    """A mustrd spec: from a config, or written in code (mustrd.pytest_spec)."""
+    return isinstance(item, MustrdItem) or "mustrd_spec" in getattr(item, "fixturenames", ())
 
 
 def build_spec_items(parent, entries, mustrd_plugin):

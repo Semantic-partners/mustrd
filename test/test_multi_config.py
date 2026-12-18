@@ -476,3 +476,15 @@ def test_a_fullwidth_all_is_another_name(suite):
     domain(root, "policy", pytest_path="ａｌｌ")
     assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
     assert (root / "out" / "ａｌｌ" / "r.md").exists()
+
+
+@pytest.mark.parametrize("args", [["test_code.py"], ["ontology/finance"]])
+def test_pytest_writes_no_badge_when_paths_leave_a_config_out(fit_suite, args):
+    # A path argument collects only the configs under it (none, for test_code.py),
+    # so the other configs' specs never run: the fit would read low.
+    root, _ = fit_suite
+    (root / "test_code.py").write_text(CODE_SPEC)
+    result = pytest_in(root, *args, f"--config={GLOB}", "--ontology-fit-badge=out/fit.svg")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (root / "out" / "fit.svg").exists()
+    assert "the run was partial (the path arguments leave out" in result.stdout
