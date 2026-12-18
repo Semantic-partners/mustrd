@@ -8,6 +8,7 @@ the tests behind it) and `cov:QualityIssue`s for the signals. All instances get
 stable minted IRIs — no blank nodes — so successive runs merge and diff cleanly.
 The vocabulary is `mustrd/model/coverage-ontology.ttl`.
 """
+import hashlib
 import os
 import re
 
@@ -15,7 +16,7 @@ from rdflib import Graph, URIRef, Literal, RDF, RDFS, OWL, XSD
 from rdflib.namespace import SKOS
 
 from mustrd.namespace import MUST, CQ, COV, DQV, PROV
-from mustrd.ontology import local_name, slug
+from mustrd.ontology import slug
 from mustrd.cq import ontology_fit
 
 _BASE = "https://mustrd.org/coverage/"
@@ -34,9 +35,15 @@ def _relpath(p):
 
 
 def _local(iri) -> str:
-    """The IRI's last path segment and local name, slugged, for minting a stable IRI
-    (.../element/CQ-01 -> element/CQ-01), so that names alike in two namespaces stay apart."""
-    return "/".join(slug(part) for part in re.split("[/#]", str(iri))[-2:])
+    """A readable, unique, stable path segment for minting an IRI from `iri`: its
+    local name, slugged, then 8 hex digits of the SHA-1 of the whole IRI
+    (.../element#CQ-01 -> CQ-01-3f2a9c1e). The name is for people; the hash keeps
+    apart what the name alone would merge: one name in two namespaces, `/` against
+    `#`, a trailing slash."""
+    text = str(iri)
+    name = next((part for part in reversed(re.split("[/#]", text)) if part), "")
+    digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
+    return f"{slug(name)}-{digest}" if name else digest
 
 
 def _run_provenance(g, run, prov):
@@ -205,8 +212,7 @@ def _add_cq_assertions(g, run, cq, tests, term_ontology, ont_uris):
             continue
         spec = URIRef(t["uri"])
         g.add((cq, CQ.cqSpec, spec))
-        # The spec's namespace is left out: it is usually the competency question's.
-        a = URIRef(f"{run}/assertion/{_local(cq)}/{slug(local_name(t['uri']))}")
+        a = URIRef(f"{run}/assertion/{_local(cq)}/{_local(t['uri'])}")
         g.add((a, RDF.type, COV.Assertion))
         g.add((a, COV.onCompetencyQuestion, cq))
         g.add((a, COV.onTest, spec))

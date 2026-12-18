@@ -3,10 +3,13 @@
 The RDF graph is the canonical output of a coverage run; here we assert the
 *data* it contains, independently of how it's later rendered.
 """
+import hashlib
+
+import pytest
 from rdflib import Graph, URIRef, Namespace, RDF, XSD, Literal
 
 from mustrd.coverage import compute_coverage
-from mustrd.coverage_rdf import coverage_graph
+from mustrd.coverage_rdf import _local, coverage_graph
 
 COV = Namespace("https://mustrd.org/coverage/")
 DQV = Namespace("http://www.w3.org/ns/dqv#")
@@ -117,6 +120,37 @@ def test_same_local_name_in_two_namespaces_keeps_two_assertions():
     g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
     for ns, outcome in (("element", COV.Passed), ("colour", COV.Failed)):
         a = g.value(predicate=COV.onCompetencyQuestion, object=URIRef(f"http://ex/{ns}/CQ-01"))
+        assert list(g.objects(a, COV.outcome)) == [outcome]
+
+
+
+@pytest.mark.parametrize("a, b", [
+    ("http://a.org/ns#CQ1", "http://b.org/ns#CQ1"),     # one name, two namespaces
+    ("https://ex.org/el/CQ1", "https://ex.org/el#CQ1"),  # `/` against `#`
+    ("https://ex.org/cq/", "https://other.org/cq/")])   # trailing slash
+def test_minted_names_keep_apart_iris_that_share_a_tail(a, b):
+    assert _local(a) != _local(b)
+    # Readable, and the same every run.
+    assert _local(a).startswith(a.rstrip("/").rsplit("/", 1)[-1].rsplit("#", 1)[-1] + "-")
+    assert _local(a) == _local(a)
+
+
+def test_minted_name_is_the_local_name_and_a_hash():
+    assert _local("https://ex.org/el#CQ-01") == "CQ-01-" + \
+        hashlib.sha1(b"https://ex.org/el#CQ-01").hexdigest()[:8]
+
+
+def test_one_cq_linking_two_specs_of_one_name_keeps_two_assertions():
+    # The assertion IRI used to drop the spec's namespace, so these two merged.
+    specs = [{"name": ns, "uri": f"http://{ns}.org/specs/CQ-01-spec", "passed": ns == "a",
+              "given": _graph(ONTO, DATA), "queries": [QUERY]} for ns in ("a", "b")]
+    cq_def = dict(_cqdef(specs[0]), specs=specs)
+    cov = compute_coverage(specs, ontology=_graph(ONTO), cq_defs=[cq_def])
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    assertions = list(g.subjects(COV.onCompetencyQuestion, URIRef("http://ex/cq/a")))
+    assert len(assertions) == 2
+    for ns, outcome in (("a", COV.Passed), ("b", COV.Failed)):
+        a = g.value(predicate=COV.onTest, object=URIRef(f"http://{ns}.org/specs/CQ-01-spec"))
         assert list(g.objects(a, COV.outcome)) == [outcome]
 
 
