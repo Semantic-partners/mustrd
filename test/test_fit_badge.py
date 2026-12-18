@@ -195,3 +195,26 @@ def test_badge_shows_23_of_40_as_58_like_the_viewer(tmp_path):
         "has_cq": True, "cq_ratio": 23 / 40, "covered_by_cq": 23, "denominator": 40,
         "per_cq": per_cq, "duplicate_cqs": []})
     assert line == "ontology fit: 58% (terms 58%, CQs 58%)"
+
+
+@pytest.mark.parametrize("narrowing", [["-k", "mayor"], ["-k", "not mayor"]])
+def test_plugin_writes_no_badge_for_a_partial_run(tmp_path, monkeypatch, capsys, narrowing):
+    # The CQs whose tests did not run would count as unverified: a lower score.
+    monkeypatch.chdir(tmp_path)
+    pytest.main([str(EXAMPLE), "-p", "no:cacheprovider", "--mustrd", f"--config={CONFIG}",
+                 "--ontology-fit-badge=fit.svg", *narrowing])
+    assert not (tmp_path / "fit.svg").exists()
+    assert "no badge written, the run was partial" in capsys.readouterr().out
+
+
+def test_plugin_writes_no_badge_when_pytest_path_leaves_a_config_out(example, tmp_path,
+                                                                    monkeypatch, capsys):
+    config = example / "mustrd-config.ttl"
+    config.write_text(config.read_text() + config.read_text().split(".\n", 2)[2]
+                      .replace(":geographyCoverageExample", ":other")
+                      .replace('"rdflib"', '"other"'))
+    monkeypatch.chdir(tmp_path)
+    pytest.main([str(example), "-p", "no:cacheprovider", "--mustrd", f"--config={config}",
+                 "--ontology-fit-badge=fit.svg", "--pytest-path=rdflib"])
+    assert not (tmp_path / "fit.svg").exists()
+    assert "--pytest-path left out other" in capsys.readouterr().out

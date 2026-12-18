@@ -204,7 +204,8 @@ def pytest_addoption(parser):
         default=None,
         help="Write the ontology fit badge (SVG) to this path. Written even when "
              "tests fail; nothing is written without an ontology (:hasOntologyPath) "
-             "or with --coverage-only.",
+             "or competency questions, with --coverage-only, or when the run is "
+             "partial (-k, -m, a node id, --pytest-path, -x, or interrupted).",
     )
     group.addoption(
         "--coverage-only",
@@ -306,6 +307,7 @@ class MustrdTestPlugin:
         self.term_links = term_links
         self.ontology_paths = []
         self.items = []
+        self.filtered_out = []      # pytest paths of configs --pytest-path left out
         self.selected_tests = []
         self.selected_nodeids = []
 
@@ -506,6 +508,14 @@ class MustrdTestPlugin:
         test_results, all_specs, spec_by_uri, last_is_mustrd, run_results = \
             self._collect_results(session)
 
+        # A partial run would publish a lower fit: the CQs whose tests did not run
+        # count as unverified. So no badge, and say why.
+        partial = self._partial_run(session, exitstatus) if opts.fit_badge else None
+        if partial:
+            self._write_line(session.config,
+                             f"ontology fit: no badge written, the run was partial ({partial})")
+            opts.fit_badge = None
+
         # Competency questions are first-class cq:CompetencyQuestion nodes found
         # in the spec files; resolve their cq:cqSpec links against the collected
         # specs so a CQ can point at 0..n tests (or none at all).
@@ -520,6 +530,19 @@ class MustrdTestPlugin:
             run_results=run_results,
             line_writer=lambda line: self._write_line(session.config, line),
         )
+
+    def _partial_run(self, session, exitstatus):
+        """Why the run did not cover every mustrd spec in the configs, or None:
+        interrupted, narrowed by --pytest-path, or mustrd tests that did not run
+        (deselected by -k, -m or a node id, or cut short by -x)."""
+        if exitstatus == pytest.ExitCode.INTERRUPTED:
+            return "interrupted"
+        if self.filtered_out:
+            return f"--pytest-path left out {', '.join(map(str, self.filtered_out))}"
+        not_run = sum(1 for item in self.items if item not in session.results)
+        if not_run:
+            return f"{not_run} of {len(self.items)} mustrd tests did not run"
+        return None
 
     def _report_options(self):
         return ReportOptions(
@@ -684,6 +707,7 @@ class MustrdFile(pytest.File):
                     and not str(test_config.pytest_path).startswith(str(self.mustrd_plugin.path_filter))
                 ):
                     logger.info(f"Skipping test config due to path filter: {test_config.pytest_path=} {self.mustrd_plugin.path_filter=}")
+                    self.mustrd_plugin.filtered_out.append(test_config.pytest_path)
                     continue
 
                 triple_stores = self.mustrd_plugin.get_triple_stores_from_file(test_config)
