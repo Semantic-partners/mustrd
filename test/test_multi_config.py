@@ -443,3 +443,14 @@ def test_a_nested_config_name_is_fine(suite):
     domain(root, "policy", pytest_path="col1/test1/rdflib")
     assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
     assert (root / "out" / "col1" / "test1" / "rdflib" / "r.md").exists()
+
+
+def test_cli_ontology_reaches_a_config_with_none_of_its_own(suite, capsys):
+    root, _ = suite     # neither config has a :hasOntologyPath
+    ontology = root / "ontology.ttl"
+    ontology.write_text("".join(ONTOLOGY.format(t) for t in ("value", "unused")))
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--ontology", str(ontology),
+                 "--term-coverage", "--md", str(out / "{config}.md")]) == 0
+    for name in ("finance", "claims", "all"):
+        assert "Overall: 1/2 terms" in (out / f"{name}.md").read_text(encoding="utf-8"), name

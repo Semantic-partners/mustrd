@@ -60,6 +60,9 @@ class ReportOptions:
     static: bool = False                # specs not run (static coverage)
     term_links: str = "off"
     ontology_paths: tuple = field(default_factory=tuple)
+    # --ontology from the CLI: a `{config}` report for a config with no
+    # :hasOntologyPath measures against these.
+    cli_ontology_paths: tuple = field(default_factory=tuple)
     overall: bool = False               # the pooled report of a `{config}` run
 
 

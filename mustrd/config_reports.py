@@ -81,7 +81,9 @@ def _config_options(opts, name, ontology_paths):
         title = f"{opts.viewer_title} ({name})"
     else:
         title = ALL_TITLE if name == ALL else name
-    return replace(opts, **paths, ontology_paths=tuple(ontology_paths),
+    # A config with no ontology of its own takes --ontology's, if it was given.
+    return replace(opts, **paths,
+                   ontology_paths=tuple(ontology_paths) or opts.cli_ontology_paths,
                    viewer_title=title, overall=name == ALL)
 
 

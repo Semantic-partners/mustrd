@@ -80,7 +80,9 @@ def _add_report_options(parser):
                         help="How to linkify terms in the report.")
     parser.add_argument("--ontology", dest="ontology", action="append", default=None,
                         help="Ontology file/dir to measure against (repeatable). "
-                             "Overrides mustrdTest:hasOntologyPath from the config.")
+                             "Overrides mustrdTest:hasOntologyPath from the config. "
+                             "With {config}, it covers the pooled report and each "
+                             "config that has no hasOntologyPath of its own.")
 
 
 def _resolve_ontology_paths(args):
@@ -105,6 +107,7 @@ def _report_options(args) -> ReportOptions:
         fit_badge=args.ontology_fit_badge,
         term_links=args.term_links,
         ontology_paths=_resolve_ontology_paths(args),
+        cli_ontology_paths=tuple(args.ontology or ()),
     )
     try:
         check_names(opts, args.config)
