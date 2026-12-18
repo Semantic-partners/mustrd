@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: poetry install
       - name: Create coverage config file
-        run: echo -e "[run]\nrelative_files = True" >> .coveragerc
+        run: echo -e "[run]\nrelative_files = True\nsource = mustrd" >> .coveragerc
       - name: Test with pytest
         run: poetry run coverage run -m pytest test/ --doctest-modules
       - name: Test mustrd.ttl with the mustrd plugin

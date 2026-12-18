@@ -51,8 +51,8 @@ def domain(root: Path, name: str, pytest_path: str = None) -> Path:
     (d / "specs").mkdir(parents=True)
     (d / "tests").mkdir()
     (d / "tests" / "mustrdconfig.ttl").write_text(
-        CONFIG.format(name=name, pytest_path=pytest_path or name))
-    (d / "specs" / f"{name}.mustrd.ttl").write_text(SPEC.format(name=name))
+        CONFIG.format(name=name, pytest_path=pytest_path or name), encoding="utf-8")
+    (d / "specs" / f"{name}.mustrd.ttl").write_text(SPEC.format(name=name), encoding="utf-8")
     return d / "tests" / "mustrdconfig.ttl"
 
 
