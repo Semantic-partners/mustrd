@@ -22,7 +22,9 @@ on:
         type: string
         default: ontology-fit.svg
       branch:
-        description: The branch the badge is pushed to. It is overwritten on every run.
+        description: >-
+          The branch the badge is pushed to. It is overwritten on every run, so the
+          job refuses the repo's default branch and any protected branch.
         type: string
         default: badges
       pages:
@@ -56,6 +58,34 @@ jobs:
           name: ${{ inputs.report }}
           path: ${{ runner.temp }}/report
 
+      # The push below replaces the branch with one commit, so a typo such as
+      # `branch: master` would wipe the caller's history. Refuse the default branch
+      # and any protected one before anything is pushed.
+      - name: Check the badge branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$BRANCH" >/dev/null \
+            || { echo "::error::'$BRANCH' is not a valid branch name"; exit 1; }
+          default="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          if [ "$BRANCH" = "$default" ]; then
+            echo "::error::branch '$BRANCH' is the default branch; the badge job force-pushes, so it will not write there"
+            exit 1
+          fi
+          # 404 means the branch does not exist yet: the first run creates it.
+          # Any other failure stops the job rather than push blind.
+          if protected="$(gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" --jq .protected 2>"$RUNNER_TEMP/err.txt")"; then
+            if [ "$protected" = "true" ]; then
+              echo "::error::branch '$BRANCH' is protected; the badge job force-pushes, so it will not write there"
+              exit 1
+            fi
+          elif ! grep -q "HTTP 404" "$RUNNER_TEMP/err.txt"; then
+            cat "$RUNNER_TEMP/err.txt" >&2
+            exit 1
+          fi
+
       # Inputs reach the script through env, never inlined into it, so a value
       # cannot inject shell.
       - name: Push the badges
@@ -79,11 +109,15 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Ontology fit badges for ${GITHUB_SHA}"
-          # The token goes in a header, as actions/checkout does, not in the URL;
-          # GITHUB_SERVER_URL also covers GitHub Enterprise Server.
+          # The token goes in a header, as actions/checkout does, not in the URL, and
+          # through GIT_CONFIG_* env rather than `-c`, so it is not in git's argv
+          # where the process list shows it. GITHUB_SERVER_URL also covers GitHub
+          # Enterprise Server.
           auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git -c http.extraheader="AUTHORIZATION: basic $auth" \
-              push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0=http.extraheader \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+              git push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
 
   # Builds the Pages site: the caller's `site` folder at the root, then the report
   # under `report-path` (the report wins where both have the same file).
