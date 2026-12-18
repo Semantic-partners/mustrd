@@ -508,7 +508,8 @@ for sample output.
 for your README: how well the ontology matches its competency questions,
 √(term coverage by competency questions × competency questions verified). See
 [this example workflow](docs/examples/publish-report.yml) to publish it and the
-report from CI.
+report from CI. Reference the reusable workflow pinned to a commit sha, or vendor
+a copy into your `.github/workflows/`; [its header](.github/workflows/publish-report.yml) covers both.
 
 ## The HTML report
 

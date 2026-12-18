@@ -30,8 +30,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: pip install mustrd==<version>
@@ -47,18 +47,19 @@ jobs:
             --viewer=build/report/index.html \
             --ontology-fit-badge=build/report/ontology-fit.svg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:
           name: mustrd-report
           path: build/report/
 
-  # Pin the workflow to the mustrd version you install.
+  # Pin the workflow to the full commit sha of the mustrd version you install, or
+  # vendor it: copy publish-report.yml into .github/workflows/ (see its header).
   # Inputs: report, badge, branch, pages, site, report-path (see the workflow).
   publish:
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     needs: specs
-    uses: Semantic-partners/mustrd/.github/workflows/publish-report.yml@<version>
+    uses: Semantic-partners/mustrd/.github/workflows/publish-report.yml@<commit-sha> # vX.Y.Z
     permissions:
       contents: write   # the badges branch
       pages: write

@@ -4,7 +4,20 @@
 # The caller's test job uploads its report folder (the --viewer HTML and the
 # --ontology-fit-badge SVG, or a folder of each per config with `{config}`) as an
 # artifact; this workflow takes it from there.
-# The caller grants `contents: write`, `pages: write` and `id-token: write`.
+#
+# Two ways to use it:
+# - Reference it from a job, pinned to a full commit sha, never a branch or bare tag:
+#     uses: Semantic-partners/mustrd/.github/workflows/publish-report.yml@<commit-sha> # vX.Y.Z
+#   If the caller's org restricts actions, it must allow workflows from
+#   Semantic-partners/mustrd.
+# - Vendor it: copy this file into the caller's .github/workflows/ and keep the sha
+#   pins. It needs no other file from this repo. Note the mustrd version and sha it
+#   was copied from here, so an update can be diffed:
+#     # vendored from Semantic-partners/mustrd@<commit-sha> (vX.Y.Z)
+#
+# Permissions the caller grants:
+# - `contents: write` for the badge branch;
+# - `pages: write` and `id-token: write` for Pages.
 
 name: Publish mustrd report
 
