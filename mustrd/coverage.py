@@ -39,8 +39,11 @@ log = logging.getLogger(__name__)
 
 
 def pct(n, d) -> int:
-    """A whole-number percentage, guarding a zero denominator."""
-    return round(100.0 * n / d) if d else 0
+    """A whole-number percentage, guarding a zero denominator. Half up in integer
+    maths, as the viewer's Math.round(100 * n / d): Python's round() rounds half to
+    even (1/8 -> 12, the viewer 13), and a float can land just under the half
+    (23/40 -> 57.49999...)."""
+    return (200 * n + d) // (2 * d) if d else 0
 
 
 # rdf:type objects and predicates that make a triple a TBox (schema) axiom. When

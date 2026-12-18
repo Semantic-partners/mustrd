@@ -1,18 +1,18 @@
 """The ontology fit badge: one SVG, in the flat shields.io style, for a README.
 
-The figures are `mustrd.cq.ontology_fit` of the run's coverage — the same ones the
-coverage graph stores as cov:ontologyFit (see ADR 0008). This module only draws
-them, from `templates/badge.svg.jinja`.
+The figures are `mustrd.cq.ontology_fit_pct` of the run's coverage — the same ones the
+coverage graph stores as cov:ontologyFit (see ADR 0008), as whole percentages
+rounded as the viewer rounds them. This module only draws them, from
+`templates/badge.svg.jinja`.
 
 Text widths are estimated per character rather than measured: that needs no font,
 and a badge a pixel or two too wide is fine.
 """
-import math
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from mustrd.cq import ontology_fit
+from mustrd.cq import ontology_fit_pct
 
 LABEL = "ontology fit"
 LABEL_COLOUR = "#555"               # grey, as shields.io
@@ -29,31 +29,25 @@ def _text_width(text):
     return sum(_WIDTHS.get(c, 7) for c in text) + _PADDING
 
 
-def _pct(ratio):
-    # Half up, like the viewer's Math.round (Python's round() rounds half to even).
-    return math.floor(ratio * 100 + 0.5)
-
-
 def colour(fit_pct):
     """Red below 50, orange below 80, green from 80 (shields.io's shades)."""
     return "#e05d44" if fit_pct < 50 else "#fe7d37" if fit_pct < 80 else "#4c1"
 
 
-def badge_text(scores):
+def badge_text(pcts):
     """The badge's value, e.g. '87% (terms 88%, CQs 86%)'."""
-    return (f"{_pct(scores['fit'])}% (terms {_pct(scores['terms'])}%, "
-            f"CQs {_pct(scores['cqs'])}%)")
+    return f"{pcts['fit']}% (terms {pcts['terms']}%, CQs {pcts['cqs']}%)"
 
 
-def render_badge(scores, overall=False):
-    """The SVG for `scores` ({fit, terms, cqs} ratios, from ontology_fit). The
+def render_badge(pcts, overall=False):
+    """The SVG for `pcts` ({fit, terms, cqs} percentages, from ontology_fit_pct). The
     `overall` badge has a dark-blue label, to tell it from the per-config ones."""
-    value = badge_text(scores)
+    value = badge_text(pcts)
     label_width, value_width = _text_width(LABEL), _text_width(value)
     # autoescape: the SVG is XML, so escape whatever ends up in the text.
     env = Environment(loader=FileSystemLoader(TEMPLATE_FOLDER), autoescape=True)
     return env.get_template("badge.svg.jinja").render(
-        label=LABEL, value=value, colour=colour(_pct(scores["fit"])),
+        label=LABEL, value=value, colour=colour(pcts["fit"]),
         label_colour=OVERALL_LABEL_COLOUR if overall else LABEL_COLOUR,
         label_width=label_width, value_width=value_width,
         width=label_width + value_width)
@@ -62,8 +56,8 @@ def render_badge(scores, overall=False):
 def write_badge(path, coverage, overall=False):
     """Write the badge for a run's `coverage` dict to `path`; returns the one-line
     summary for the terminal, e.g. 'ontology fit: 87% (terms 88%, CQs 86%)'."""
-    scores = ontology_fit(coverage)
+    pcts = ontology_fit_pct(coverage)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_badge(scores, overall), encoding="utf-8")
-    return f"{LABEL}: {badge_text(scores)}"
+    path.write_text(render_badge(pcts, overall), encoding="utf-8")
+    return f"{LABEL}: {badge_text(pcts)}"

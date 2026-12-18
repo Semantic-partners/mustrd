@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from mustrd.cli import build_parser, main
-from mustrd.cq import ontology_fit
+from mustrd.coverage import pct
+from mustrd.cq import ontology_fit, ontology_fit_pct
 from mustrd.fit_badge import badge_text, colour, render_badge
 
 EXAMPLE = Path("docs/examples/geography-example").resolve()
@@ -65,7 +66,7 @@ def test_colour_thresholds(pct, expected):
 
 
 def test_badge_is_svg_with_the_value():
-    svg = render_badge({"terms": 0.88, "cqs": 0.86, "fit": 0.87})
+    svg = render_badge({"terms": 88, "cqs": 86, "fit": 87})
     root = ET.fromstring(svg)
     assert root.tag == "{http://www.w3.org/2000/svg}svg"
     texts = [t.text for t in root.iter("{http://www.w3.org/2000/svg}text")]
@@ -74,10 +75,35 @@ def test_badge_is_svg_with_the_value():
     assert 'fill="#4c1"' in svg
 
 
+def _fit_pct(terms, verified):
+    """ontology_fit_pct of `terms` = (covered, of) CQ terms and `verified` =
+    (passing, of) CQs."""
+    per_cq = [_cq(f"v{i}", "passed") for i in range(verified[0])] + \
+             [_cq(f"u{i}") for i in range(verified[1] - verified[0])]
+    return ontology_fit_pct({"covered_by_cq": terms[0], "denominator": terms[1],
+                             "per_cq": per_cq, "duplicate_cqs": []})
+
+
 def test_percentages_round_half_up_like_the_viewer():
     # Python's round(12.5) is 12; the viewer's Math.round gives 13.
-    assert badge_text({"terms": 1 / 8, "cqs": 1 / 8, "fit": 1 / 8}) == \
-        "13% (terms 13%, CQs 13%)"
+    assert badge_text(_fit_pct((1, 8), (1, 8))) == "13% (terms 13%, CQs 13%)"
+
+
+def test_percentages_come_from_the_counts_not_a_float():
+    # 23/40 * 100 is 57.49999... as a float, so floor(x + 0.5) gave 57; the viewer's
+    # Math.round(100 * 23 / 40) gives 58, and so must the badge and the Markdown.
+    assert pct(23, 40) == 58
+    assert pct(1, 8) == 13         # round() gave 12: half to even
+    assert _fit_pct((23, 40), (23, 40)) == {"terms": 58, "cqs": 58, "fit": 58}
+
+
+@pytest.mark.parametrize("terms, verified, fit", [
+    ((16, 25), (1, 1), 80),     # sqrt(0.64) = 0.8 exactly
+    ((1, 8), (1, 2), 25),       # sqrt(1/16) = 0.25 exactly
+    ((0, 5), (3, 3), 0),
+    ((3, 3), (0, 0), 0)])       # no CQs
+def test_fit_percentage(terms, verified, fit):
+    assert _fit_pct(terms, verified)["fit"] == fit
 
 
 # --- the option -------------------------------------------------------------------
@@ -160,3 +186,12 @@ def test_nothing_written_without_competency_questions(tmp_path, caplog):
                      lines.append)
     assert not svg.exists() and lines == []
     assert "No competency questions" in caplog.text
+
+
+def test_badge_shows_23_of_40_as_58_like_the_viewer(tmp_path):
+    from mustrd.fit_badge import write_badge
+    per_cq = [_cq(f"v{i}", "passed") for i in range(23)] + [_cq(f"u{i}") for i in range(17)]
+    line = write_badge(tmp_path / "fit.svg", {
+        "has_cq": True, "cq_ratio": 23 / 40, "covered_by_cq": 23, "denominator": 40,
+        "per_cq": per_cq, "duplicate_cqs": []})
+    assert line == "ontology fit: 58% (terms 58%, CQs 58%)"
