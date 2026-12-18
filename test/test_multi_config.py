@@ -429,7 +429,10 @@ def test_the_config_a_spec_in_code_names_wins_over_its_folder(fit_suite):
     ("../../escape", "has a '..'"),
     ("a/../../b", "has a '..'"),
     ("/tmp/escape", "absolute path"),
-    ("C:/escape", "absolute path")])
+    ("C:/escape", "absolute path"),
+    ("all.", "ending in a dot or space"),            # Windows drops the dot: `all`
+    ("all ", "ending in a dot or space"),
+    ("x/y./z", "ending in a dot or space")])
 def test_a_config_name_that_leaves_its_folder_is_an_error(suite, pytest_path, problem):
     root, _ = suite
     domain(root, "policy", pytest_path=pytest_path)
@@ -454,3 +457,22 @@ def test_cli_ontology_reaches_a_config_with_none_of_its_own(suite, capsys):
                  "--term-coverage", "--md", str(out / "{config}.md")]) == 0
     for name in ("finance", "claims", "all"):
         assert "Overall: 1/2 terms" in (out / f"{name}.md").read_text(encoding="utf-8"), name
+
+
+@pytest.mark.parametrize("pytest_path, clash", [("Finance", "finance"), ("./claims", "claims"),
+                                                ("claims//", "claims")])
+def test_two_config_names_on_one_folder_are_an_error(suite, pytest_path, clash):
+    # One folder on macOS and Windows: one report would overwrite the other.
+    root, _ = suite
+    domain(root, "policy", pytest_path=pytest_path)
+    with pytest.raises(SystemExit) as e:
+        main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")])
+    assert f"'{pytest_path}'" in str(e.value) and f"'{clash}'" in str(e.value)
+    assert "one folder" in str(e.value)
+
+
+def test_a_fullwidth_all_is_another_name(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="ａｌｌ")
+    assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
+    assert (root / "out" / "ａｌｌ" / "r.md").exists()
