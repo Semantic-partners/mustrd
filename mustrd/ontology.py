@@ -222,6 +222,17 @@ def declared_terms(graph: Graph) -> dict:
     return terms
 
 
+def defined_terms(graph: Graph) -> set:
+    """Every domain IRI the graph says something about, i.e. that is a subject.
+
+    Wider than declared_terms(): it includes named individuals, enumeration members
+    and SKOS concepts the ontology defines, such as a fixed list of statuses. These
+    are not classes or properties, so they are not measured, but a spec that uses
+    one is not using an undefined term.
+    """
+    return {str(s) for s in graph.subjects() if is_domain_term(s)}
+
+
 def metadata_terms(graph: Graph) -> dict:
     """Domain terms declared *only* as annotation/ontology properties.
 

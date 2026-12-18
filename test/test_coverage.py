@@ -429,6 +429,28 @@ def test_undeclared_term_used_in_query_is_flagged_as_sparql():
     assert ref["in_query"] is True and ref["in_data"] is False
 
 
+def test_individuals_defined_in_the_ontology_are_not_flagged_as_undeclared():
+    # onto:Retired is not a class or property, but the ontology defines it (an
+    # individual, here a SKOS concept). A query using it is not using an undefined
+    # term. onto:Lost, defined nowhere, still is.
+    ontology = _graph(ONTO, """
+    @prefix onto: <http://onto.org/> .
+    @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+    onto:Retired a skos:Concept ; skos:prefLabel "Retired" .
+    """)
+    data = _graph("""
+    @prefix onto: <http://onto.org/> .
+    @prefix ex:   <http://example.org/> .
+    ex:Rotterdam a onto:City .
+    """)
+    query = """PREFIX onto: <http://onto.org/>
+    SELECT ?x WHERE { ?x a onto:City ; onto:status onto:Retired, onto:Lost }"""
+    cov = compute_coverage([_spec(given=data, queries=[query])], ontology=ontology)
+    flagged = {u["term"] for u in cov["undeclared"]}
+    assert "onto:Retired" not in flagged
+    assert "onto:Lost" in flagged
+
+
 def test_external_namespace_terms_are_not_flagged_as_undeclared():
     # foaf:name is used but lives in an external namespace (not one of the
     # ontology's), so it is not flagged — only undefined terms in the ontology's
