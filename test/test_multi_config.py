@@ -276,13 +276,16 @@ def test_placeholder_writes_each_config_and_all(fit_suite, capsys):
     assert main(["report", "--config", str(root), "--cq", "--term-coverage",
                  "--md", str(out / "{config}/report.md"),
                  "--ontology-fit-badge", str(out / "{config}/fit.svg")]) == 0
+    # finance has no CQs, so no fit score and no badge.
     assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*.*")) == [
-        f"{c}/{f}" for c in ("all", "claims", "finance") for f in ("fit.svg", "report.md")]
+        f"{c}/{f}" for c in ("all", "claims") for f in ("fit.svg", "report.md")] + \
+        ["finance/report.md"]
     # Only the pooled badge has the dark-blue label.
     assert label_colour(out / "all" / "fit.svg") == "#1e3a8a"
     assert label_colour(out / "claims" / "fit.svg") == "#555"
     printed = capsys.readouterr().out
-    assert all(f"{c}: ontology fit: " in printed for c in ("finance", "claims", "all"))
+    assert all(f"{c}: ontology fit: " in printed for c in ("claims", "all"))
+    assert "finance: ontology fit: " not in printed
     assert f"wrote {out / 'all' / 'fit.svg'}" in printed
 
 
@@ -326,8 +329,9 @@ def test_pytest_writes_each_config_and_all(fit_suite):
     root, _ = fit_suite
     result = pytest_in(root, "--config", GLOB, "--ontology-fit-badge=out/{config}/fit.svg")
     assert result.returncode == 0, result.stdout + result.stderr
+    # finance has no CQs, so no badge.
     assert sorted(p.parent.name for p in (root / "out").rglob("fit.svg")) == \
-        ["all", "claims", "finance"]
+        ["all", "claims"]
 
 
 CODE_SPEC = """import pytest

@@ -146,3 +146,17 @@ def test_nothing_written_without_an_ontology(example, tmp_path):
     svg = tmp_path / "fit.svg"
     main(["report", "--config", str(config), "--ontology-fit-badge", str(svg)])
     assert not svg.exists()
+
+
+def test_nothing_written_without_competency_questions(tmp_path, caplog):
+    # No CQs, no fit score: coverage_rdf writes no cov:ontologyFit, so no badge
+    # either, rather than a red 0%.
+    from mustrd.reporting import ReportOptions, _write_fit_badge
+    svg = tmp_path / "fit.svg"
+    lines = []
+    _write_fit_badge(ReportOptions(fit_badge=str(svg)),
+                     {"has_cq": False, "cq_ratio": 0.0, "covered_by_cq": 0,
+                      "denominator": 5, "per_cq": [], "duplicate_cqs": []},
+                     lines.append)
+    assert not svg.exists() and lines == []
+    assert "No competency questions" in caplog.text

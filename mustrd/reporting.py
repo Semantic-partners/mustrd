@@ -411,11 +411,14 @@ def render_markdown(graph, ontology_graph, coverage, link_base, opts: ReportOpti
 # ---------------------------------------------------------------------------
 def _write_fit_badge(opts, coverage, line_writer):
     """Write the ontology fit badge. Not for static coverage, which runs no specs,
-    or when there is no coverage."""
+    or when there is no coverage. With no competency questions there is no fit score
+    (coverage_rdf writes no cov:ontologyFit), so there is no badge either."""
     if opts.static:
         logger.warning("Ontology fit needs a real run; no badge written by static coverage.")
     elif coverage is None:
         logger.warning("No ontology coverage, so no ontology fit badge was written.")
+    elif not coverage.get("has_cq"):
+        logger.warning("No competency questions, so no ontology fit badge was written.")
     else:
         from mustrd.fit_badge import write_badge
         line_writer(write_badge(opts.fit_badge, coverage, opts.overall))
