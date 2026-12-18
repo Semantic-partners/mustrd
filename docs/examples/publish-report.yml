@@ -1,0 +1,66 @@
+# Example GitHub workflow: run the specs, then publish the ontology fit badge to a
+# `badges` branch and the HTML report to GitHub Pages, under /reports/.
+#
+# Once, in the repo's Settings > Pages, set the source to "GitHub Actions"; or pass
+# `pages: false` to publish the badge only (or `badge: ""` for the report only).
+#
+# Show the badge in the README from the badges branch; the raw URL also works in a
+# private repository, because it loads with the reader's own GitHub session:
+#
+#   ![ontology fit](https://github.com/<owner>/<repo>/raw/badges/ontology-fit.svg)
+#
+# Several configs: put `{config}` in the paths (build/report/{config}/index.html,
+# build/report/{config}/ontology-fit.svg) for a report and badge per config (its
+# :hasPytestPath) plus the pooled one, `all`, whose badge has a dark-blue label. The
+# pooled fit is computed from all specs and terms, not averaged from the others.
+#
+#   [![all](https://github.com/<owner>/<repo>/raw/badges/all/ontology-fit.svg)](https://<pages>/reports/all/)
+#   [![claims](https://github.com/<owner>/<repo>/raw/badges/claims/ontology-fit.svg)](https://<pages>/reports/claims/)
+
+name: Ontology specs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install mustrd==<version>
+
+      # The report and badge are written even when a spec fails, so a failure
+      # lowers the score. For several configs, as in the header:
+      #   pytest ontologies --mustrd --config 'ontologies/*/mustrd-config.ttl' \
+      #     --viewer='build/report/{config}/index.html' \
+      #     --ontology-fit-badge='build/report/{config}/ontology-fit.svg'
+      # Put a test path such as `ontologies` first: --config takes every file after it.
+      - run: |
+          pytest --mustrd --config mustrd-config.ttl \
+            --viewer=build/report/index.html \
+            --ontology-fit-badge=build/report/ontology-fit.svg
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mustrd-report
+          path: build/report/
+
+  # Pin the workflow to the full commit sha of the mustrd version you install, or
+  # vendor it: copy publish-report.yml into .github/workflows/ (see its header).
+  # Inputs: report, badge, branch, pages, site, report-path (see the workflow).
+  publish:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: specs
+    uses: Semantic-partners/mustrd/.github/workflows/publish-report.yml@<commit-sha> # vX.Y.Z
+    permissions:
+      contents: write   # the badges branch
+      pages: write
+      id-token: write

@@ -7,7 +7,9 @@ whole from the CLI and from pytest. The fixture is laid out as
     ontology/<domain>/specs/<domain>.mustrd.ttl
     ontology/shared/simple.ttl
 """
+import re
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 from pathlib import Path
 
@@ -49,8 +51,8 @@ def domain(root: Path, name: str, pytest_path: str = None) -> Path:
     (d / "specs").mkdir(parents=True)
     (d / "tests").mkdir()
     (d / "tests" / "mustrdconfig.ttl").write_text(
-        CONFIG.format(name=name, pytest_path=pytest_path or name))
-    (d / "specs" / f"{name}.mustrd.ttl").write_text(SPEC.format(name=name))
+        CONFIG.format(name=name, pytest_path=pytest_path or name), encoding="utf-8")
+    (d / "specs" / f"{name}.mustrd.ttl").write_text(SPEC.format(name=name), encoding="utf-8")
     return d / "tests" / "mustrdconfig.ttl"
 
 
@@ -223,3 +225,266 @@ def test_pytest_reports_a_file_that_is_not_a_config(suite):
     assert result.returncode == 4, result.stdout + result.stderr
     assert "pytest.ini is not a mustrd config" in result.stderr
     assert "INTERNALERROR" not in result.stdout + result.stderr
+
+
+# --- a `{config}` placeholder: a report per config, plus `all` --------------------
+
+ONTOLOGY = """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex:  <https://example.org/> .
+""" + "ex:{} a owl:DatatypeProperty .\n"
+
+CQS = """@prefix cq: <https://mustrd.org/competencyQuestion/> .
+@prefix ex: <https://example.org/> .
+ex:claimsCq a cq:CompetencyQuestion ; cq:question "Which values are there?" ;
+    cq:cqSpec ex:finance .
+"""
+
+
+@pytest.fixture
+def fit_suite(suite):
+    """finance declares two terms and its spec uses one; claims declares the used
+    one, and has a CQ linking finance's spec."""
+    root, configs = suite
+    for config, terms in zip(configs, (["value", "unused"], ["value"])):
+        (config.parent / "ontology.ttl").write_text(
+            "".join(ONTOLOGY.format(t) for t in terms))
+        name = config.parent.parent.name
+        config.write_text(config.read_text()
+                          + f':{name} :hasOntologyPath "ontology.ttl" .\n')
+    (root / "ontology" / "claims" / "specs" / "cqs.mustrd.ttl").write_text(CQS)
+    return root, configs
+
+
+def label_colour(svg: Path):
+    return ET.fromstring(svg.read_text()).find(".//svg:g/svg:rect", SVG).get("fill")
+
+
+SVG = {"svg": "http://www.w3.org/2000/svg"}
+
+
+def test_without_placeholder_one_report(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--md", str(out / "report.md"),
+                 "--ontology-fit-badge", str(out / "fit.svg")]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["fit.svg", "report.md"]
+    assert label_colour(out / "fit.svg") == "#555"
+
+
+def test_placeholder_writes_each_config_and_all(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--cq", "--term-coverage",
+                 "--md", str(out / "{config}/report.md"),
+                 "--ontology-fit-badge", str(out / "{config}/fit.svg")]) == 0
+    # finance has no CQs, so no fit score and no badge.
+    assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*.*")) == [
+        f"{c}/{f}" for c in ("all", "claims") for f in ("fit.svg", "report.md")] + \
+        ["finance/report.md"]
+    # Only the pooled badge has the dark-blue label.
+    assert label_colour(out / "all" / "fit.svg") == "#1e3a8a"
+    assert label_colour(out / "claims" / "fit.svg") == "#555"
+    printed = capsys.readouterr().out
+    assert all(f"{c}: ontology fit: " in printed for c in ("claims", "all"))
+    assert "finance: ontology fit: " not in printed
+    assert f"wrote {out / 'all' / 'fit.svg'}" in printed
+
+
+def test_each_config_has_its_own_specs_cqs_and_ontology(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    main(["report", "--config", str(root), "--cq", "--term-coverage",
+          "--md", str(out / "{config}.md")])
+    finance, claims, pooled = ((out / f"{c}.md").read_text(encoding="utf-8")
+                               for c in ("finance", "claims", "all"))
+    # finance: one of its two terms used; claims: its one term; pooled: 1 of 2.
+    assert "Overall: 1/2 terms" in finance
+    assert "Overall: 1/1 terms" in claims
+    assert "Overall: 1/2 terms" in pooled
+    # The CQ is claims' own, and brings the finance spec it links.
+    assert "Which values are there?" in claims and "Which values are there?" in pooled
+    assert "Which values are there?" not in finance
+    assert "missing test" not in claims and "finance.mustrd.ttl" in claims
+    assert "claims.mustrd.ttl" not in finance
+
+
+def test_static_coverage_per_config_writes_no_badges(fit_suite, capsys):
+    root, _ = fit_suite
+    out = root / "out"
+    assert main(["coverage", "--config", str(root), "--md", str(out / "{config}.md"),
+                 "--ontology-fit-badge", str(out / "{config}.svg")]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["all.md", "claims.md", "finance.md"]
+    assert "Overall: 1/2 terms" in (out / "finance.md").read_text(encoding="utf-8")
+
+
+def test_a_config_named_all_is_an_error(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="all")
+    with pytest.raises(SystemExit, match="other than 'all'"):
+        main(["report", "--config", str(root), "--viewer", "out/{config}/index.html"])
+    # Without the placeholder, `all` is an ordinary name.
+    assert main(["report", "--config", str(root)]) == 0
+
+
+def test_pytest_writes_each_config_and_all(fit_suite):
+    root, _ = fit_suite
+    result = pytest_in(root, "--config", GLOB, "--ontology-fit-badge=out/{config}/fit.svg")
+    assert result.returncode == 0, result.stdout + result.stderr
+    # finance has no CQs, so no badge.
+    assert sorted(p.parent.name for p in (root / "out").rglob("fit.svg")) == \
+        ["all", "claims"]
+
+
+CODE_SPEC = """import pytest
+
+
+@pytest.fixture
+def mustrd_spec_config():
+    return "claims"
+
+
+def test_value(mustrd_spec):
+    mustrd_spec.cq("CQ-code", "Which values are in code?")
+    mustrd_spec.given('<https://example.org/s> <https://example.org/value> "one" .')
+    mustrd_spec.when("SELECT ?v WHERE { ?s <https://example.org/value> ?v }")
+    mustrd_spec.then([("one",)])
+"""
+
+
+def test_a_spec_in_code_names_its_config(fit_suite):
+    root, _ = fit_suite
+    # Outside every spec path, so only the fixture puts it in claims.
+    (root / "test_code.py").write_text(CODE_SPEC)
+    result = pytest_in(root, "test_code.py", f"--config={GLOB}", "--cq",
+                       "--md=out/{config}.md")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Which values are in code?" in (root / "out" / "claims.md").read_text(encoding="utf-8")
+    assert "Which values are in code?" not in (root / "out" / "finance.md").read_text(encoding="utf-8")
+
+
+def _two_configs_on_one_spec_path(root: Path):
+    """finance, twice over its one spec path: `good` reads data that passes the
+    spec, `bad` data that fails it — as two triple stores holding different data
+    would."""
+    (root / "ontology" / "bad-data").mkdir()
+    (root / "ontology" / "bad-data" / "simple.ttl").write_text(
+        DATA.replace('"one"', '"two"'))
+    config = root / "ontology" / "finance" / "tests" / "mustrdconfig.ttl"
+    config.write_text(CONFIG.format(name="good", pytest_path="good") + "\n"
+                      + CONFIG.format(name="bad", pytest_path="bad")
+                      .replace("../../shared", "../../bad-data")
+                      .split("\n", 2)[2])     # one file: the prefixes once
+    return config
+
+
+def test_configs_sharing_a_spec_path_keep_their_own_results(suite):
+    root, _ = suite
+    config = _two_configs_on_one_spec_path(root)
+    out = root / "out"
+    assert main(["report", "--config", str(config), "--md", str(out / "{config}.md"),
+                 "--results-rdf", str(out / "{config}.ttl")]) == 1
+    from rdflib import Graph
+    from mustrd.namespace import COV
+    for name, outcome in (("good", COV.Passed), ("bad", COV.Failed)):
+        g = Graph().parse(out / f"{name}.ttl")
+        assert set(g.objects(None, COV.resultOutcome)) == {outcome}, name
+    # The pooled report holds both.
+    g = Graph().parse(out / "all.ttl")
+    assert set(g.objects(None, COV.resultOutcome)) == {COV.Passed, COV.Failed}
+
+
+def test_pytest_configs_sharing_a_spec_path_keep_their_own_results(suite):
+    root, _ = suite
+    config = _two_configs_on_one_spec_path(root)
+    result = pytest_in(root, f"--config={config}", "--results-rdf=out/{config}.ttl")
+    assert "1 failed, 1 passed" in result.stdout, result.stdout + result.stderr
+    from rdflib import Graph
+    from mustrd.namespace import COV
+    for name, outcome in (("good", COV.Passed), ("bad", COV.Failed)):
+        g = Graph().parse(root / "out" / f"{name}.ttl")
+        assert set(g.objects(None, COV.resultOutcome)) == {outcome}, name
+
+
+def test_the_config_a_spec_in_code_names_wins_over_its_folder(fit_suite):
+    root, _ = fit_suite
+    # Under finance's spec path, but it names claims: it counts for claims only.
+    code = root / "ontology" / "finance" / "specs" / "test_code.py"
+    code.write_text(CODE_SPEC)
+    result = pytest_in(root, str(code), f"--config={GLOB}", "--cq",
+                       "--md=out/{config}.md", "--results-rdf=out/{config}.ttl")
+    assert result.returncode == 0, result.stdout + result.stderr
+    out = root / "out"
+    assert "Which values are in code?" in (out / "claims.md").read_text(encoding="utf-8")
+    assert "Which values are in code?" not in (out / "finance.md").read_text(encoding="utf-8")
+    assert "test_value" in (out / "claims.ttl").read_text(encoding="utf-8")
+    # finance ran nothing, so it has no results graph at all.
+    assert not (out / "finance.ttl").exists()
+
+
+@pytest.mark.parametrize("pytest_path, problem", [
+    ("All", "share a folder with 'all'"),           # one folder on macOS and Windows
+    ("./all", "share a folder with 'all'"),
+    ("all/", "share a folder with 'all'"),
+    ("ALL/x", "share a folder with 'all'"),
+    ("../../escape", "has a '..'"),
+    ("a/../../b", "has a '..'"),
+    ("/tmp/escape", "absolute path"),
+    ("C:/escape", "absolute path"),
+    ("all.", "ending in a dot or space"),            # Windows drops the dot: `all`
+    ("all ", "ending in a dot or space"),
+    ("x/y./z", "ending in a dot or space")])
+def test_a_config_name_that_leaves_its_folder_is_an_error(suite, pytest_path, problem):
+    root, _ = suite
+    domain(root, "policy", pytest_path=pytest_path)
+    with pytest.raises(SystemExit, match=re.escape(problem)):
+        main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")])
+    assert not (root / "out").exists()
+
+
+def test_a_nested_config_name_is_fine(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="col1/test1/rdflib")
+    assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
+    assert (root / "out" / "col1" / "test1" / "rdflib" / "r.md").exists()
+
+
+def test_cli_ontology_reaches_a_config_with_none_of_its_own(suite, capsys):
+    root, _ = suite     # neither config has a :hasOntologyPath
+    ontology = root / "ontology.ttl"
+    ontology.write_text("".join(ONTOLOGY.format(t) for t in ("value", "unused")))
+    out = root / "out"
+    assert main(["report", "--config", str(root), "--ontology", str(ontology),
+                 "--term-coverage", "--md", str(out / "{config}.md")]) == 0
+    for name in ("finance", "claims", "all"):
+        assert "Overall: 1/2 terms" in (out / f"{name}.md").read_text(encoding="utf-8"), name
+
+
+@pytest.mark.parametrize("pytest_path, clash", [("Finance", "finance"), ("./claims", "claims"),
+                                                ("claims//", "claims")])
+def test_two_config_names_on_one_folder_are_an_error(suite, pytest_path, clash):
+    # One folder on macOS and Windows: one report would overwrite the other.
+    root, _ = suite
+    domain(root, "policy", pytest_path=pytest_path)
+    with pytest.raises(SystemExit) as e:
+        main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")])
+    assert f"'{pytest_path}'" in str(e.value) and f"'{clash}'" in str(e.value)
+    assert "one folder" in str(e.value)
+
+
+def test_a_fullwidth_all_is_another_name(suite):
+    root, _ = suite
+    domain(root, "policy", pytest_path="ａｌｌ")
+    assert main(["report", "--config", str(root), "--md", str(root / "out/{config}/r.md")]) == 0
+    assert (root / "out" / "ａｌｌ" / "r.md").exists()
+
+
+@pytest.mark.parametrize("args", [["test_code.py"], ["ontology/finance"]])
+def test_pytest_writes_no_badge_when_paths_leave_a_config_out(fit_suite, args):
+    # A path argument collects only the configs under it (none, for test_code.py),
+    # so the other configs' specs never run: the fit would read low.
+    root, _ = fit_suite
+    (root / "test_code.py").write_text(CODE_SPEC)
+    result = pytest_in(root, *args, f"--config={GLOB}", "--ontology-fit-badge=out/fit.svg")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (root / "out" / "fit.svg").exists()
+    assert "the run was partial (the path arguments leave out" in result.stdout

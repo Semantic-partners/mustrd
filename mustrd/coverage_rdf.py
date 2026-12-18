@@ -8,13 +8,14 @@ the tests behind it) and `cov:QualityIssue`s for the signals. All instances get
 stable minted IRIs — no blank nodes — so successive runs merge and diff cleanly.
 The vocabulary is `mustrd/model/coverage-ontology.ttl`.
 """
+import hashlib
 import os
 
 from rdflib import Graph, URIRef, Literal, RDF, RDFS, OWL, XSD
 from rdflib.namespace import SKOS
 
 from mustrd.namespace import MUST, CQ, COV, DQV, PROV
-from mustrd.ontology import local_name, slug
+from mustrd.cq import ontology_fit
 
 _BASE = "https://mustrd.org/coverage/"
 _AGENT = URIRef("https://mustrd.org/#tool")
@@ -31,9 +32,12 @@ def _relpath(p):
         return str(p).replace(os.sep, "/")
 
 
-def _local(iri) -> str:
-    """A slugged local name, for minting a stable IRI segment from a term/IRI."""
-    return slug(local_name(iri))
+def _local(*iris) -> str:
+    """The path segment for an IRI minted from `iris`: 16 hex digits of the SHA-1 of
+    them, joined by spaces. Not meant to be read: every minted node links to the IRIs
+    it is about (cov:term, cov:test, cov:onCompetencyQuestion, ...)."""
+    text = " ".join(str(i) for i in iris)
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
 def _run_provenance(g, run, prov):
@@ -100,12 +104,18 @@ def _add_measurements(g, run, run_slug, subjects, coverage):
     if coverage.get("has_cq"):
         measurement("termCoverageByCompetencyQuestions",
                     COV.termCoverageByCompetencyQuestions, coverage.get("cq_ratio", 0.0))
+        # Static coverage credits specs without running them, so it verifies nothing.
+        if not coverage.get("static"):
+            fit = ontology_fit(coverage)
+            measurement("competencyQuestionsVerified", COV.competencyQuestionsVerified,
+                        fit["cqs"])
+            measurement("ontologyFit", COV.ontologyFit, fit["fit"])
 
 
 def _add_term_records(g, run, run_slug, coverage):
     has_cq = coverage.get("has_cq")
     for rec in coverage.get("term_records", []):
-        tc = URIRef(f"{_BASE}run/{run_slug}/term/{rec['slug']}")
+        tc = URIRef(f"{_BASE}run/{run_slug}/term/{_local(rec['iri'])}")
         g.add((tc, RDF.type, COV.TermCoverage))
         g.add((tc, COV["term"], URIRef(rec["iri"])))   # COV.term is Namespace.term()
         g.add((tc, COV.kind, Literal(rec["kind"])))
@@ -196,7 +206,7 @@ def _add_cq_assertions(g, run, cq, tests, term_ontology, ont_uris):
             continue
         spec = URIRef(t["uri"])
         g.add((cq, CQ.cqSpec, spec))
-        a = URIRef(f"{run}/assertion/{_local(cq)}/{_local(t['uri'])}")
+        a = URIRef(f"{run}/assertion/{_local(cq, t['uri'])}")
         g.add((a, RDF.type, COV.Assertion))
         g.add((a, COV.onCompetencyQuestion, cq))
         g.add((a, COV.onTest, spec))

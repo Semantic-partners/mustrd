@@ -18,6 +18,14 @@ your conftest.py:
     @pytest.fixture
     def mustrd_spec_prefixes():
         return "@prefix ex: <https://example.org/> ."
+
+With several configs and `{config}` in an output path, a test counts towards the
+report of the config whose spec path holds its file. To name the config instead,
+override the `mustrd_spec_config` fixture, e.g. in a conftest.py per domain folder:
+
+    @pytest.fixture
+    def mustrd_spec_config():
+        return "claims"     # the config's :hasPytestPath
 """
 import textwrap
 from types import SimpleNamespace
@@ -78,7 +86,13 @@ def mustrd_spec_prefixes() -> str:
 
 
 @pytest.fixture
-def mustrd_spec(request, mustrd_spec_prefixes) -> Spec:
+def mustrd_spec_config() -> str:
+    """The config this test reports under (its :hasPytestPath). Override this fixture in your conftest.py."""
+    return None
+
+
+@pytest.fixture
+def mustrd_spec(request, mustrd_spec_prefixes, mustrd_spec_config) -> Spec:
     """A spec written in code. See the module docstring."""
     test = request.node
     # The plugin reports on every test that has a `spec` with these fields (as its own specs do),
@@ -90,5 +104,6 @@ def mustrd_spec(request, mustrd_spec_prefixes) -> Spec:
         given=Graph(),
         when=[],
         competency_questions={},
+        config=mustrd_spec_config,
     )
     return Spec(test.spec, mustrd_spec_prefixes)

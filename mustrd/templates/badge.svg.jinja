@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{{ width }}" height="20" role="img" aria-label="{{ label }}: {{ value }}">
+  <title>{{ label }}: {{ value }}</title>
+  <linearGradient id="s" x2="0" y2="100%">
+    <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+    <stop offset="1" stop-opacity=".1"/>
+  </linearGradient>
+  <clipPath id="r"><rect width="{{ width }}" height="20" rx="3" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="{{ label_width }}" height="20" fill="{{ label_colour }}"/>
+    <rect x="{{ label_width }}" width="{{ value_width }}" height="20" fill="{{ colour }}"/>
+    <rect width="{{ width }}" height="20" fill="url(#s)"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="{{ label_width / 2 }}" y="15" fill="#010101" fill-opacity=".3">{{ label }}</text>
+    <text x="{{ label_width / 2 }}" y="14">{{ label }}</text>
+    <text x="{{ label_width + value_width / 2 }}" y="15" fill="#010101" fill-opacity=".3">{{ value }}</text>
+    <text x="{{ label_width + value_width / 2 }}" y="14">{{ value }}</text>
+  </g>
+</svg>

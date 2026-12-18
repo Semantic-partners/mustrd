@@ -43,6 +43,23 @@ cov:termCoverageByCompetencyQuestions a dqv:Metric ;
     skos:prefLabel "Term coverage by competency questions" ;
     skos:definition "As cov:termCoverageByTests, but crediting only tests linked from a competency question." .
 
+cov:OntologyFitDimension a dqv:Dimension ;
+    dqv:inCategory cov:Completeness ;
+    skos:prefLabel "Ontology fit" ;
+    skos:definition "How well an ontology matches the competency questions it is meant to answer: whether the questions use the ontology's terms (the ontology is lean), and whether passing tests answer the questions (the ontology is complete)." .
+
+cov:competencyQuestionsVerified a dqv:Metric ;
+    dqv:inDimension cov:OntologyFitDimension ;
+    dqv:expectedDataType xsd:decimal ;
+    skos:prefLabel "Competency questions verified" ;
+    skos:definition "Ratio (0..1) of competency questions that are verified: the question has at least one linked test, and all of its linked tests pass." .
+
+cov:ontologyFit a dqv:Metric ;
+    dqv:inDimension cov:OntologyFitDimension ;
+    dqv:expectedDataType xsd:decimal ;
+    skos:prefLabel "Ontology fit" ;
+    skos:definition "One score (0..1) for how well an ontology matches its competency questions: the geometric mean of cov:termCoverageByCompetencyQuestions (is the ontology lean?) and cov:competencyQuestionsVerified (is it complete?), so a low value on either side pulls the score down." .
+
 ##  The run #######################################################################
 
 cov:CoverageRun a owl:Class ;

@@ -172,10 +172,10 @@ def collect_static(config_paths, selected_tests=None, ignore_focus=False) -> Sta
     per_config, spec_paths = _built_specs(config_paths, static_triple_stores,
                                           selected_tests, ignore_focus)
     out = StaticSpecs(spec_paths=spec_paths)
-    for _tc, specs, skipped in per_config:
+    for tc, specs, skipped in per_config:
         for spec in specs:
             test_name = f"{getattr(spec, 'spec_file_name', spec.spec_uri)}@{triple_store_name(spec)}"
-            cspec = coverage_spec(spec, "passed", test_name)
+            cspec = coverage_spec(spec, "passed", test_name, config=tc.pytest_path)
             cspec["test_name"] = test_name
             out.all_specs.append(cspec)
             if cspec.get("uri"):
@@ -225,17 +225,20 @@ def static_coverage(config_paths, opts=None, secrets=None, selected_tests=None,
     Returns `coverage`, the template context dict (`covered`, `queried`, `pct`,
     `queried_pct`, ...), or None when no ontology terms are declared.
     """
-    from mustrd.reporting import (ReportOptions, collect_cq_defs, produce_report,
-                                  wants_cq)
+    from mustrd.reporting import ReportOptions, collect_cq_defs, wants_cq
+    from mustrd.config_reports import produce_reports
     opts = opts or ReportOptions(term_coverage=True, cq=True)
+    # Nothing runs here, so no competency question is verified.
+    opts.static = True
     if not opts.ontology_paths:
         opts.ontology_paths = tuple(ontology_paths_from_config(config_paths))
     found = collected or collect_static(config_paths, selected_tests, ignore_focus)
     for lo in found.left_out:
         logger.warning(f"not counted in coverage: {lo['name']}: {lo['reason']}")
     cq_defs = collect_cq_defs(found.spec_paths, found.spec_by_uri) if wants_cq(opts) else []
-    coverage, _ontology_graph, _graph = produce_report(
-        found.all_specs, cq_defs, [], True, opts, terminal_writer=terminal_writer)
+    coverage, _ontology_graph, _graph = produce_reports(
+        found.all_specs, cq_defs, [], True, opts, _config_files(config_paths),
+        terminal_writer=terminal_writer)
     return coverage
 
 
@@ -257,7 +260,10 @@ def run_config(config_paths, secrets=None, selected_tests=None, ignore_focus=Fal
         config_paths, lambda tc: resolve_triple_stores(tc, secrets),
         selected_tests, ignore_focus)
 
-    for _tc, specs, skipped in per_config:
+    for tc, specs, skipped in per_config:
+        # Each result carries the config that ran it: two configs may share a
+        # spec path (one per triple store, say), and their reports must not mix.
+        config = tc.pytest_path
         for spec in specs:
             ts = triple_store_name(spec)
             t0 = time.perf_counter()
@@ -266,17 +272,18 @@ def run_config(config_paths, secrets=None, selected_tests=None, ignore_focus=Fal
             results.append(result)
             outcome = _outcome(result)
             test_name = f"{getattr(spec, 'spec_file_name', spec.spec_uri)}@{ts}"
-            test_results.append(TestResult(test_name, ts, "mustrd", outcome, True))
             uri = getattr(spec, "spec_uri", None)
             src = getattr(spec, "spec_source_file", None)
+            test_results.append(TestResult(test_name, ts, "mustrd", outcome, True,
+                                           source_file=src, config=config))
             run_results.append(RunResult(
                 status=outcome, test_type="mustrd", module="mustrd",
                 class_name=ts, test_name=test_name,
                 spec_uri=str(uri) if uri is not None else None,
                 spec_file_name=getattr(spec, "spec_file_name", None),
                 source_file=str(src) if src is not None else None,
-                duration=duration))
-            cspec = coverage_spec(spec, outcome, test_name)
+                duration=duration, config=config))
+            cspec = coverage_spec(spec, outcome, test_name, config=config)
             all_specs.append(cspec)
             if cspec.get("uri"):
                 spec_by_uri[cspec["uri"]] = cspec
@@ -293,7 +300,7 @@ def run_config(config_paths, secrets=None, selected_tests=None, ignore_focus=Fal
                 class_name=ts, test_name=f"{name}@{ts}",
                 spec_uri=str(uri) if uri is not None else None,
                 spec_file_name=getattr(sk, "spec_file_name", None),
-                source_file=str(src) if src is not None else None))
+                source_file=str(src) if src is not None else None, config=config))
 
     if review:
         review_results(results, verbose)

@@ -38,6 +38,8 @@ from mustrd.namespace import CQ
 
 logger = logging.getLogger(__name__)
 
+VIEWER_TITLE = "mustrd run report"      # --viewer-title's default
+
 
 @dataclass
 class ReportOptions:
@@ -51,11 +53,17 @@ class ReportOptions:
     results_rdf: str = None             # per-test results graph, Turtle
     results_jsonld: str = None          # per-test results graph, JSON-LD (viewer)
     viewer: str = None                  # self-contained HTML viewer (data inlined)
-    viewer_title: str = "mustrd run report"
+    viewer_title: str = VIEWER_TITLE
     viewer_src_base: str = None         # prefix for the viewer's source-file links
     viewer_sources: bool = True         # inline each spec's TTL + SPARQL in the page
+    fit_badge: str = None               # ontology fit badge, SVG (see fit_badge.py)
+    static: bool = False                # specs not run (static coverage)
     term_links: str = "off"
     ontology_paths: tuple = field(default_factory=tuple)
+    # --ontology from the CLI: a `{config}` report for a config with no
+    # :hasOntologyPath measures against these.
+    cli_ontology_paths: tuple = field(default_factory=tuple)
+    overall: bool = False               # the pooled report of a `{config}` run
 
 
 def _ensure_parent(path):
@@ -65,17 +73,18 @@ def _ensure_parent(path):
 
 
 def wants_coverage(opts: ReportOptions) -> bool:
-    """--term-coverage-rdf and --viewer also need coverage computed (and an
-    ontology): both are consumers of the coverage graph, not just the terminal."""
-    return (opts.term_coverage or bool(opts.term_coverage_rdf) or bool(opts.viewer)) \
-        and bool(opts.ontology_paths)
+    """--term-coverage-rdf, --viewer and --ontology-fit-badge also need coverage
+    computed (and an ontology): all are consumers of the coverage, not just the
+    terminal."""
+    return (opts.term_coverage or bool(opts.term_coverage_rdf) or bool(opts.viewer)
+            or bool(opts.fit_badge)) and bool(opts.ontology_paths)
 
 
 def wants_cq(opts: ReportOptions) -> bool:
     """Whether to put the competency-question overlay in the graph. The viewer has
-    a CQ tab, so it wants the overlay too — but *only* the graph: the Markdown
-    report's CQ section stays gated on --cq alone."""
-    return opts.cq or bool(opts.viewer)
+    a CQ tab and the fit badge is half CQs, so both want the overlay too — but
+    *only* the graph: the Markdown report's CQ section stays gated on --cq alone."""
+    return opts.cq or bool(opts.viewer) or bool(opts.fit_badge)
 
 
 # ---------------------------------------------------------------------------
@@ -142,9 +151,10 @@ def _link_report_refs(coverage, href):
 # ---------------------------------------------------------------------------
 # Spec-dict projection (shared input shape for coverage).
 # ---------------------------------------------------------------------------
-def coverage_spec(spec, outcome, test_name):
+def coverage_spec(spec, outcome, test_name, config=None):
     """Project a mustrd Specification + its outcome string into the plain dict
-    compute_coverage consumes. `outcome` is 'passed' / 'failed' / 'skipped'."""
+    compute_coverage consumes. `outcome` is 'passed' / 'failed' / 'skipped';
+    `config` is the :hasPytestPath of the config that ran it, if any."""
     when = getattr(spec, 'when', None)
     # `when` may be a single WhenSpec or a list of them.
     when_list = when if isinstance(when, list) else ([when] if when is not None else [])
@@ -163,6 +173,9 @@ def coverage_spec(spec, outcome, test_name):
         "given": _as_triples(getattr(spec, 'given', None)),
         "queries": queries,
         "source_file": getattr(spec, 'spec_source_file', None),
+        # The config it reports under: the one a spec in code names (see
+        # mustrd.pytest_spec), else the one that ran it.
+        "config": getattr(spec, 'config', None) or config,
     }
 
 
@@ -225,6 +238,8 @@ def cq_defs_from_specs(specs, spec_by_uri):
                 "id": f"urn:cq:{cq_id}", "name": cq_id, "question": question,
                 "questions": [question], "source_file": spec.spec_source_file,
                 "specs": [], "missing_specs": [],
+                # A question in code goes with the config its test names.
+                "config": getattr(spec, "config", None),
             })
             cq["specs"].append(spec_by_uri[str(spec.spec_uri)])
     return list(defs.values())
@@ -310,7 +325,7 @@ def _coverage_graph(coverage, ontology_paths, ident):
                           **ident)
 
 
-def compute(all_specs, cq_defs, ontology_paths, report_cq, ident):
+def compute(all_specs, cq_defs, ontology_paths, report_cq, ident, static=False):
     """Compute coverage and build its canonical RDF graph. Returns
     (coverage_dict, ontology_graph, graph); (None, None, None) on failure or
     when nothing is declared."""
@@ -320,6 +335,7 @@ def compute(all_specs, cq_defs, ontology_paths, report_cq, ident):
                                     cq_defs=cq_defs if report_cq else None)
         if coverage is None:
             return None, None, None
+        coverage["static"] = static
         return coverage, ontology_graph, _coverage_graph(coverage, ontology_paths, ident)
     except Exception as e:
         logger.warning(f"Could not compute ontology term coverage: {e}")
@@ -334,7 +350,7 @@ def build_report_data(all_specs, cq_defs, opts: ReportOptions,
     with `--cq` alone it's a CQ-only graph (no measurements). compute() returns
     None coverage if nothing is declared."""
     coverage, ontology_graph, graph = \
-        compute(all_specs, cq_defs, opts.ontology_paths, report_cq, ident) \
+        compute(all_specs, cq_defs, opts.ontology_paths, report_cq, ident, opts.static) \
         if report_coverage else (None, None, None)
     if graph is None and report_cq:              # --cq with no ontology
         graph = cq_graph(cq_facts(cq_defs), **ident)
@@ -400,8 +416,24 @@ def render_markdown(graph, ontology_graph, coverage, link_base, opts: ReportOpti
 # ---------------------------------------------------------------------------
 # Orchestration + emit.
 # ---------------------------------------------------------------------------
+def _write_fit_badge(opts, coverage, line_writer):
+    """Write the ontology fit badge. Not for static coverage, which runs no specs,
+    or when there is no coverage. With no competency questions there is no fit score
+    (coverage_rdf writes no cov:ontologyFit), so there is no badge either."""
+    if opts.static:
+        logger.warning("Ontology fit needs a real run; no badge written by static coverage.")
+    elif coverage is None:
+        logger.warning("No ontology coverage, so no ontology fit badge was written.")
+    elif not coverage.get("has_cq"):
+        logger.warning("No competency questions, so no ontology fit badge was written.")
+    else:
+        from mustrd.fit_badge import write_badge
+        line_writer(write_badge(opts.fit_badge, coverage, opts.overall))
+
+
 def produce_report(all_specs, cq_defs, test_results, last_is_mustrd,
-                   opts: ReportOptions, terminal_writer=None, run_results=None):
+                   opts: ReportOptions, terminal_writer=None, run_results=None,
+                   line_writer=print):
     """Compute the run's report data and write the requested artifacts:
 
       - the --md Markdown file (assembled report with --term-coverage/--cq,
@@ -411,8 +443,11 @@ def produce_report(all_specs, cq_defs, test_results, last_is_mustrd,
       - the per-test results graph (`run_results`) as Turtle and/or JSON-LD,
       - the self-contained HTML viewer (--viewer): all of those graphs merged and
         inlined into a single page that renders them in the browser,
+      - the ontology fit badge (--ontology-fit-badge), an SVG,
       - the terminal body (only for the human-facing flags) via `terminal_writer`
-        (a callback taking the report body; None to skip).
+        (a callback taking the report body; None to skip),
+      - one-line results (the ontology fit) via `line_writer`; pytest passes its
+        terminal reporter's, so the line is not glued to the progress output.
 
     Returns the (coverage, ontology_graph, graph) it built, for callers that want
     to emit further serializations.
@@ -478,6 +513,9 @@ def produce_report(all_specs, cq_defs, test_results, last_is_mustrd,
             sources_g = sources_graph(all_specs, run_slug=ident["run_slug"])
         write_viewer(opts.viewer, [graph, results_g, ontology_graph, sources_g],
                      title=opts.viewer_title, src_base=opts.viewer_src_base)
+
+    if opts.fit_badge:
+        _write_fit_badge(opts, coverage, line_writer)
 
     # To the terminal — only for the human-facing flags (not RDF/viewer-only runs).
     if (opts.term_coverage or opts.cq) and terminal_writer is not None:

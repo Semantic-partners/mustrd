@@ -9,9 +9,10 @@ from pytest import Session
 
 from mustrd.TestResult import TestResult
 from mustrd.reporting import (
-    ReportOptions, wants_coverage, wants_cq, produce_report, collect_cq_defs,
-    coverage_spec, cq_defs_from_specs, cq_sort_key,
+    ReportOptions, wants_coverage, wants_cq, collect_cq_defs, coverage_spec,
+    cq_defs_from_specs, cq_sort_key, VIEWER_TITLE,
 )
+from mustrd.config_reports import check_names, produce_reports
 from mustrd.runner import (generate_specs, resolve_triple_stores, triple_store_name,
                            collect_static, static_coverage, ontology_paths_from_config)
 # TestConfig / parse_config moved to mustrd.config (no pytest dependency, so the
@@ -172,7 +173,7 @@ def pytest_addoption(parser):
         action="store",
         dest="viewer_title",
         metavar="title",
-        default="mustrd run report",
+        default=VIEWER_TITLE,
         help="Page title for --viewer.",
     )
     group.addoption(
@@ -194,6 +195,18 @@ def pytest_addoption(parser):
              "paths relative to the working directory, so set this when the page is "
              "served from somewhere else (e.g. '../' for a report/ subdir). Defaults "
              "to the GitHub blob URL in Actions.",
+    )
+    group.addoption(
+        "--ontology-fit-badge",
+        action="store",
+        dest="fit_badge",
+        metavar="pathToSvg",
+        default=None,
+        help="Write the ontology fit badge (SVG) to this path. Written even when "
+             "tests fail; nothing is written without an ontology (:hasOntologyPath) "
+             "or competency questions, with --coverage-only, or when the run is "
+             "partial (-k, -m, a node id or spec file, a path that leaves a config "
+             "out, --pytest-path, -x, or interrupted) or a mustrd test errors in setup.",
     )
     group.addoption(
         "--coverage-only",
@@ -246,6 +259,7 @@ def pytest_configure(config) -> None:
                 viewer_title=config.getoption("viewer_title"),
                 viewer_src_base=config.getoption("viewer_src_base"),
                 viewer_sources=config.getoption("viewer_sources"),
+                fit_badge=config.getoption("fit_badge"),
                 coverage_only=config.getoption("coverage_only"),
             )
         )
@@ -269,8 +283,9 @@ class MustrdTestPlugin:
     def __init__(self, md_path, test_config_files, secrets, ignore_focus=False,
                  term_coverage=False, cq=False, term_coverage_rdf=None, term_links="off",
                  term_coverage_jsonld=None, results_rdf=None, results_jsonld=None,
-                 viewer=None, viewer_title="mustrd run report",
-                 viewer_src_base=None, viewer_sources=True, coverage_only=False):
+                 viewer=None, viewer_title=VIEWER_TITLE,
+                 viewer_src_base=None, viewer_sources=True, fit_badge=None,
+                 coverage_only=False):
         self.md_path = md_path
         self.coverage_only = coverage_only
         # One config file or several; a single Path is still accepted.
@@ -289,15 +304,25 @@ class MustrdTestPlugin:
         self.viewer_title = viewer_title
         self.viewer_src_base = viewer_src_base
         self.viewer_sources = viewer_sources
+        self.fit_badge = fit_badge
         self.term_links = term_links
         self.ontology_paths = []
         self.items = []
+        self.filtered_out = []      # pytest paths of configs --pytest-path left out
+        self.collected_configs = set()  # config files collected (resolved paths)
+        self.setup_errors = []      # mustrd tests that errored in setup
+        self.deselected_code_specs = 0  # specs in code deselected (-k, -m)
         self.selected_tests = []
         self.selected_nodeids = []
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_collection(self, session):
         logger.info("Starting test collection")
+
+        try:
+            check_names(self._report_options(), self.test_config_files)
+        except ValueError as e:
+            raise pytest.UsageError(str(e))
 
         if self.coverage_only:
             # Collecting would build every spec against the configured stores,
@@ -348,10 +373,11 @@ class MustrdTestPlugin:
         # so the user is told before any tests run rather than after.
         if self.term_coverage or self.term_coverage_rdf:
             self._resolve_ontology_paths_or_fail()
-        elif self.viewer:
+        elif self.viewer or self.fit_badge:
             # The viewer shows a Coverage tab when the config declares an ontology,
             # but a results-only viewer is perfectly useful — so resolve the paths
-            # without insisting on them.
+            # without insisting on them. The fit badge is simply not written
+            # without one, like --term-coverage-rdf under the CLI.
             self._resolve_ontology_paths()
 
     def _resolve_ontology_paths(self):
@@ -399,6 +425,7 @@ class MustrdTestPlugin:
             logger.debug(f"Skipping non-matching-config file: {file_path}")
             return None
 
+        self.collected_configs.add(file_path.resolve())
         mustrd_file = MustrdFile.from_parent(parent, path=file_path, mustrd_plugin=self)
         mustrd_file.mustrd_plugin = self
         return mustrd_file
@@ -468,19 +495,20 @@ class MustrdTestPlugin:
             # skipped. A setup report that passed is ignored — the call report
             # that follows carries the real outcome.
             item.session.results[item] = result
+        elif result.when == "setup" and result.outcome == "failed" and _is_mustrd_test(item):
+            # Never reaches the call phase either; the fit badge must know.
+            self.setup_errors.append(item)
+
+    def pytest_deselected(self, items):
+        # MustrdItems not run show up against self.items; specs in code have no
+        # such list, so count them as they go.
+        self.deselected_code_specs += sum(
+            1 for item in items
+            if not isinstance(item, MustrdItem) and _is_mustrd_test(item))
 
     # Take all the test results in session, parse them, and generate the md file.
     def pytest_sessionfinish(self, session: Session, exitstatus):
-        opts = ReportOptions(
-            md_path=self.md_path, term_coverage=self.term_coverage, cq=self.cq,
-            term_coverage_rdf=self.term_coverage_rdf,
-            term_coverage_jsonld=self.term_coverage_jsonld,
-            results_rdf=self.results_rdf, results_jsonld=self.results_jsonld,
-            viewer=self.viewer, viewer_title=self.viewer_title,
-            viewer_src_base=self.viewer_src_base,
-            viewer_sources=self.viewer_sources,
-            term_links=self.term_links, ontology_paths=tuple(self.ontology_paths),
-        )
+        opts = self._report_options()
         if self.coverage_only:
             self._coverage_only_report(session, opts)
             return
@@ -495,6 +523,13 @@ class MustrdTestPlugin:
         test_results, all_specs, spec_by_uri, last_is_mustrd, run_results = \
             self._collect_results(session)
 
+        # A partial run would publish a lower fit: the CQs whose tests did not run
+        # count as unverified. So no badge, and say why.
+        why_not = self._no_badge_reason(session, exitstatus) if opts.fit_badge else None
+        if why_not:
+            self._write_line(session.config, f"ontology fit: no badge written, {why_not}")
+            opts.fit_badge = None
+
         # Competency questions are first-class cq:CompetencyQuestion nodes found
         # in the spec files; resolve their cq:cqSpec links against the collected
         # specs so a CQ can point at 0..n tests (or none at all).
@@ -503,10 +538,57 @@ class MustrdTestPlugin:
         # Compute the canonical RDF graph, write the reports/serializations, and
         # emit the terminal body — all in the shared reporting library, so the
         # `mustrd` CLI and this plugin produce identical output.
-        produce_report(
-            all_specs, cq_defs, test_results, last_is_mustrd, opts,
+        produce_reports(
+            all_specs, cq_defs, test_results, last_is_mustrd, opts, self.test_config_files,
             terminal_writer=lambda body: self._report_to_terminal(session.config, body),
             run_results=run_results,
+            line_writer=lambda line: self._write_line(session.config, line),
+        )
+
+    def _no_badge_reason(self, session, exitstatus):
+        """Why the fit badge would be wrong for this run, or None: a mustrd test
+        errored in setup, or the run did not cover every mustrd spec in the configs."""
+        if self.setup_errors:
+            return (f"{len(self.setup_errors)} mustrd test(s) errored in setup: "
+                    f"{', '.join(item.name for item in self.setup_errors[:3])}"
+                    f"{', …' if len(self.setup_errors) > 3 else ''}")
+        partial = self._partial_run(session, exitstatus)
+        return f"the run was partial ({partial})" if partial else None
+
+    def _partial_run(self, session, exitstatus):
+        """Why the run did not cover every mustrd spec in the configs, or None:
+        interrupted; narrowed to spec files or node ids; path arguments that leave
+        a config out; --pytest-path; or mustrd tests that did not run (deselected
+        by -k or -m, or cut short by -x)."""
+        if exitstatus == pytest.ExitCode.INTERRUPTED:
+            return "interrupted"
+        if self.selected_tests:
+            return f"narrowed to {', '.join(p.name for p in self.selected_tests)}"
+        left_out = [str(f) for f in self.test_config_files
+                    if f.resolve() not in self.collected_configs]
+        if left_out:
+            return f"the path arguments leave out {', '.join(left_out)}"
+        if self.filtered_out:
+            return f"--pytest-path left out {', '.join(map(str, self.filtered_out))}"
+        not_run = sum(1 for item in self.items if item not in session.results)
+        not_run += self.deselected_code_specs + sum(
+            1 for item in session.items
+            if not isinstance(item, MustrdItem) and _is_mustrd_test(item)
+            and item not in session.results)
+        if not_run:
+            return f"{not_run} mustrd test(s) did not run"
+        return None
+
+    def _report_options(self):
+        return ReportOptions(
+            md_path=self.md_path, term_coverage=self.term_coverage, cq=self.cq,
+            term_coverage_rdf=self.term_coverage_rdf,
+            term_coverage_jsonld=self.term_coverage_jsonld,
+            results_rdf=self.results_rdf, results_jsonld=self.results_jsonld,
+            viewer=self.viewer, viewer_title=self.viewer_title,
+            viewer_src_base=self.viewer_src_base,
+            viewer_sources=self.viewer_sources, fit_badge=self.fit_badge,
+            term_links=self.term_links, ontology_paths=tuple(self.ontology_paths),
         )
 
     def _coverage_only_report(self, session, opts):
@@ -521,9 +603,8 @@ class MustrdTestPlugin:
                         terminal_writer=lambda body: self._report_to_terminal(session.config, body))
         lines = [found.summary()] + [f"  not counted: {lo['name']}: {lo['reason']}"
                                      for lo in found.left_out]
-        tr = session.config.pluginmanager.get_plugin("terminalreporter")
         for line in lines:
-            (tr.write_line(line) if tr else print(line))
+            self._write_line(session.config, line)
         # Nothing was collected by design; that is not pytest's "no tests" failure.
         session.exitstatus = pytest.ExitCode.OK
 
@@ -554,13 +635,17 @@ class MustrdTestPlugin:
                 is_mustrd = False
 
             spec = getattr(test_conf, 'spec', None)
+            spec_uri = getattr(spec, 'spec_uri', None) if spec is not None else None
+            spec_src = getattr(spec, 'spec_source_file', None) if spec is not None else None
+            # The config it reports under: the one a spec in code names, else the
+            # one that built it.
+            config = getattr(spec, 'config', None) or getattr(test_conf, 'mustrd_config', None)
             test_result = TestResult(
                 test_name, class_name, module_name, result.outcome, is_mustrd,
+                source_file=spec_src, config=config,
             )
             test_results.append(test_result)
 
-            spec_uri = getattr(spec, 'spec_uri', None) if spec is not None else None
-            spec_src = getattr(spec, 'spec_source_file', None) if spec is not None else None
             run_results.append(RunResult(
                 status=result.outcome,
                 # Carrying a spec is what makes it a mustrd test. `is_mustrd` above
@@ -573,10 +658,11 @@ class MustrdTestPlugin:
                 spec_file_name=getattr(spec, 'spec_file_name', None) if spec is not None else None,
                 source_file=str(spec_src) if spec_src is not None else None,
                 duration=getattr(result, 'duration', None),
+                config=config,
             ))
 
             if spec is not None:
-                cspec = coverage_spec(spec, result.outcome, test_name)
+                cspec = coverage_spec(spec, result.outcome, test_name, config=config)
                 all_specs.append(cspec)
                 if cspec.get("uri"):
                     spec_by_uri[cspec["uri"]] = cspec
@@ -596,6 +682,12 @@ class MustrdTestPlugin:
             logger.warning(f"Could not read spec paths for competency questions: {e}")
             return code_cq_defs
         return sorted(collect_cq_defs(spec_paths, spec_by_uri) + code_cq_defs, key=cq_sort_key)
+
+    @staticmethod
+    def _write_line(config, line):
+        """One line to pytest's terminal, on a line of its own."""
+        tr = config.pluginmanager.get_plugin("terminalreporter")
+        (tr.write_line(line) if tr else print(line))
 
     def _report_to_terminal(self, config, body):
         tr = config.pluginmanager.get_plugin("terminalreporter")
@@ -650,6 +742,7 @@ class MustrdFile(pytest.File):
                     and not str(test_config.pytest_path).startswith(str(self.mustrd_plugin.path_filter))
                 ):
                     logger.info(f"Skipping test config due to path filter: {test_config.pytest_path=} {self.mustrd_plugin.path_filter=}")
+                    self.mustrd_plugin.filtered_out.append(test_config.pytest_path)
                     continue
 
                 triple_stores = self.mustrd_plugin.get_triple_stores_from_file(test_config)
@@ -801,18 +894,26 @@ def failure_headline(error) -> str:
     return lines[0] if lines else type(error).__name__
 
 
+def _is_mustrd_test(item):
+    """A mustrd spec: from a config, or written in code (mustrd.pytest_spec)."""
+    return isinstance(item, MustrdItem) or "mustrd_spec" in getattr(item, "fixturenames", ())
+
+
 def build_spec_items(parent, entries, mustrd_plugin):
     """The MustrdItems for `(spec, pytest_path)` entries, named uniquely within the
     parent. A duplicate node ID is a test neither pytest nor an editor can address,
     so names that clash are qualified until they don't."""
-    for name, spec in _unique_names(entries):
+    for name, spec, pytest_path in _unique_names(entries):
         item = MustrdItem.from_parent(parent, name=name, spec=spec)
+        # The config that built it, so a `{config}` report keeps it apart from the
+        # same spec run by another config over the same spec path.
+        item.mustrd_config = pytest_path
         mustrd_plugin.items.append(item)
         yield item
 
 
 def _unique_names(entries):
-    """`(name, spec)` for each entry. Qualification is applied to every member of a
+    """`(name, spec, pytest_path)` for each entry. Qualification is applied to every member of a
     clashing group rather than to the later ones, so a name doesn't depend on
     collection order — and so two tests that differ only by which config produced
     them are both named for their config, not one of them arbitrarily."""
@@ -822,12 +923,12 @@ def _unique_names(entries):
              for n, (_, path) in zip(names, entries)]
     used = {}
     out = []
-    for name, (spec, _) in zip(names, entries):
+    for name, (spec, path) in zip(names, entries):
         # Still not unique (two configs sharing a pytest_path, say) — fall back to
         # an ordinal, which at least addresses the test.
         seen = used.get(name, 0) + 1
         used[name] = seen
-        out.append((name if seen == 1 else f"{name}#{seen}", spec))
+        out.append((name if seen == 1 else f"{name}#{seen}", spec, path))
     return out
 
 

@@ -3,10 +3,13 @@
 The RDF graph is the canonical output of a coverage run; here we assert the
 *data* it contains, independently of how it's later rendered.
 """
+import hashlib
+
+import pytest
 from rdflib import Graph, URIRef, Namespace, RDF, XSD, Literal
 
 from mustrd.coverage import compute_coverage
-from mustrd.coverage_rdf import coverage_graph
+from mustrd.coverage_rdf import _local, coverage_graph
 
 COV = Namespace("https://mustrd.org/coverage/")
 DQV = Namespace("http://www.w3.org/ns/dqv#")
@@ -59,7 +62,7 @@ def test_aggregate_measurement_is_a_ratio_computed_on_the_ontology():
 
 def test_per_term_record_has_role_kind_and_per_test_exercise():
     _, g = _build()
-    city = URIRef("https://mustrd.org/coverage/run/test/term/onto.City")
+    city = g.value(predicate=COV["term"], object=URIRef("http://onto.org/City"))
     assert (city, RDF.type, COV.TermCoverage) in g
     assert (city, COV["term"], URIRef("http://onto.org/City")) in g
     assert (city, COV.role, COV.Covered) in g
@@ -73,7 +76,7 @@ def test_per_term_record_has_role_kind_and_per_test_exercise():
 
 def test_structural_term_carries_a_reason():
     _, g = _build()
-    place = URIRef("https://mustrd.org/coverage/run/test/term/onto.Place")
+    place = g.value(predicate=COV["term"], object=URIRef("http://onto.org/Place"))
     assert (place, COV.role, COV.Structural) in g
     reasons = [str(r) for r in g.objects(place, COV.structuralReason)]
     assert any("isLocatedIn" in r for r in reasons)   # domain/range of the used property
@@ -104,6 +107,53 @@ def test_cq_nodes_and_assertions_in_graph():
     assert (a, COV.outcome, COV.Passed) in g
     # per-spec term usage is recorded (declared or not)
     assert (URIRef("http://ex/a"), COV.usesInData, URIRef("http://onto.org/City")) in g
+
+
+def test_same_local_name_in_two_namespaces_keeps_two_assertions():
+    # Each ontology has its own CQ-01 and CQ-01-spec; element's passes, colour's fails.
+    namespaces = ("element", "colour")
+    specs = [{"name": ns, "uri": f"http://ex/{ns}/CQ-01-spec", "passed": ns == "element",
+              "given": _graph(ONTO, DATA), "queries": [QUERY]} for ns in namespaces]
+    cq_defs = [dict(_cqdef(s, question=f"{ns}?", name=ns), id=f"http://ex/{ns}/CQ-01")
+               for s, ns in zip(specs, namespaces)]
+    cov = compute_coverage(specs, ontology=_graph(ONTO), cq_defs=cq_defs)
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    for ns, outcome in (("element", COV.Passed), ("colour", COV.Failed)):
+        a = g.value(predicate=COV.onCompetencyQuestion, object=URIRef(f"http://ex/{ns}/CQ-01"))
+        assert list(g.objects(a, COV.outcome)) == [outcome]
+
+
+@pytest.mark.parametrize("a, b", [
+    ("http://a.org/ns#CQ1", "http://b.org/ns#CQ1"),     # one name, two namespaces
+    ("https://ex.org/el/CQ1", "https://ex.org/el#CQ1"),  # `/` against `#`
+    ("https://ex.org/cq/", "https://other.org/cq/")])   # trailing slash
+def test_minted_names_keep_apart_iris_that_share_a_tail(a, b):
+    assert _local(a) != _local(b)
+    assert _local(a) == _local(a)                        # the same every run
+
+
+def test_minted_name_is_a_sha1_of_the_iri():
+    assert _local("https://ex.org/el#CQ-01") == \
+        hashlib.sha1(b"https://ex.org/el#CQ-01").hexdigest()[:16]
+
+
+def test_a_pair_mints_apart_from_its_parts_joined_differently():
+    # Joined with a slash, both pairs would read a/b/c.
+    assert _local("a/b", "c") != _local("a", "b/c")
+
+
+def test_one_cq_linking_two_specs_of_one_name_keeps_two_assertions():
+    # The assertion IRI used to drop the spec's namespace, so these two merged.
+    specs = [{"name": ns, "uri": f"http://{ns}.org/specs/CQ-01-spec", "passed": ns == "a",
+              "given": _graph(ONTO, DATA), "queries": [QUERY]} for ns in ("a", "b")]
+    cq_def = dict(_cqdef(specs[0]), specs=specs)
+    cov = compute_coverage(specs, ontology=_graph(ONTO), cq_defs=[cq_def])
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    assertions = list(g.subjects(COV.onCompetencyQuestion, URIRef("http://ex/cq/a")))
+    assert len(assertions) == 2
+    for ns, outcome in (("a", COV.Passed), ("b", COV.Failed)):
+        a = g.value(predicate=COV.onTest, object=URIRef(f"http://{ns}.org/specs/CQ-01-spec"))
+        assert list(g.objects(a, COV.outcome)) == [outcome]
 
 
 def test_requires_ontology_links_to_the_ontology_iri():
@@ -140,6 +190,52 @@ def test_duplicate_cqs_recorded_as_run_scoped_assertions():
     assert any((a, COV.duplicateOf, x) in g for a in g.subjects(COV.onCompetencyQuestion, y))
     assert (x, COV.duplicateOf, y) not in g          # not on the CQ node
     assert (x, COV.duplicate, Literal(True)) not in g
+
+
+def _viewer_verified(g):
+    """CQs verified, read back from the graph the way the viewer's tile reads it
+    (model.js readCqs + ui.js): every cq:CompetencyQuestion node counts, and one is
+    verified when it has test assertions and all of them passed."""
+    cqs = set(g.subjects(RDF.type, CQ.CompetencyQuestion))
+    verified = 0
+    for cq in cqs:
+        outcomes = [g.value(a, COV.outcome) for a in g.subjects(COV.onCompetencyQuestion, cq)
+                    if (a, COV.onTest, None) in g]
+        verified += bool(outcomes) and all(o == COV.Passed for o in outcomes)
+    return verified / len(cqs)
+
+
+def test_ontology_fit_measurements_agree_with_the_viewer():
+    # One passing CQ, one with no test, and a duplicate pair: 1 of 4 verified.
+    spec = {"name": "a.mustrd.ttl", "uri": "http://ex/a", "passed": True,
+            "given": _graph(ONTO, DATA), "queries": [QUERY]}
+    untested = dict(_cqdef(spec, question="Q2?", name="b"), specs=[])
+    defs = [_cqdef(spec), untested,
+            _cqdef(spec, question="dupe?", name="x"), _cqdef(spec, question="dupe?", name="y")]
+    cov = compute_coverage([spec], ontology=_graph(ONTO), cq_defs=defs)
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+
+    def value(metric):
+        return float(g.value(g.value(predicate=DQV.isMeasurementOf, object=metric), DQV.value))
+    assert value(COV.competencyQuestionsVerified) == _viewer_verified(g) == 0.25
+    assert value(COV.ontologyFit) == round((cov["cq_ratio"] * 0.25) ** 0.5, 4)
+
+
+def test_no_fit_measurements_without_cqs():
+    _, g = _build()
+    assert (None, DQV.isMeasurementOf, COV.ontologyFit) not in g
+
+
+def test_no_fit_measurements_for_static_coverage():
+    # Static coverage credits specs without running them, so nothing is verified.
+    spec = {"name": "a.mustrd.ttl", "uri": "http://ex/a", "passed": True,
+            "given": _graph(ONTO, DATA), "queries": [QUERY]}
+    cov = compute_coverage([spec], ontology=_graph(ONTO), cq_defs=[_cqdef(spec)])
+    cov["static"] = True
+    g = coverage_graph(cov, [{"uri": "http://onto.org/"}], run_slug="test")
+    assert (None, DQV.isMeasurementOf, COV.termCoverageByCompetencyQuestions) in g
+    assert (None, DQV.isMeasurementOf, COV.competencyQuestionsVerified) not in g
+    assert (None, DQV.isMeasurementOf, COV.ontologyFit) not in g
 
 
 def test_run_carries_provenance():

@@ -10,13 +10,14 @@ A **CQ definition** (built by the pytest plugin) is a dict:
     {id, name, question, questions, source_file, specs (linked spec dicts),
      missing_specs (unresolvable cqSpec IRIs)}
 """
+import math
 from dataclasses import dataclass, field
 from typing import List, Optional
 
 from rdflib import Graph, URIRef
 
 from mustrd.ontology import abox_terms, query_uris, is_domain_term
-from mustrd.coverage import requires_ontology_terms
+from mustrd.coverage import pct, requires_ontology_terms
 
 
 @dataclass
@@ -169,3 +170,48 @@ def cq_facts(cq_defs: List[dict]) -> dict:
     return {"per_cq": _per_cq_entries(kept, usage_by_uri),
             "duplicate_cqs": duplicate_cqs, "spec_usage": spec_usage,
             "prefixes": prefixes}
+
+
+def cq_verified_counts(per_cq, duplicate_cqs):
+    """(verified, total): CQs with at least one linked test, all passing, out of
+    all CQs. Counted as the viewer does: duplicates count as not verified."""
+    verified = {}
+    for e in per_cq:
+        if e.get("id"):
+            tests = [t for t in e.get("tests", []) if t.get("uri")]
+            verified[e["id"]] = bool(tests) and all(t.get("status") == "passed"
+                                                    for t in tests)
+    for d in duplicate_cqs:
+        for c in d.get("cqs", []):
+            if c.get("id"):
+                verified.setdefault(c["id"], False)
+    return sum(verified.values()), len(verified)
+
+
+def cq_verified_ratio(per_cq, duplicate_cqs):
+    """Share (0..1) of CQs verified; see cq_verified_counts."""
+    verified, total = cq_verified_counts(per_cq, duplicate_cqs)
+    return verified / total if total else 0.0
+
+
+def ontology_fit(coverage):
+    """{terms, cqs, fit}: CQ term coverage, CQs verified, and their geometric
+    mean (ADR 0008)."""
+    terms = coverage.get("cq_ratio", 0.0)
+    cqs = cq_verified_ratio(coverage.get("per_cq", []),
+                            coverage.get("duplicate_cqs", []))
+    return {"terms": terms, "cqs": cqs, "fit": math.sqrt(terms * cqs)}
+
+
+def ontology_fit_pct(coverage):
+    """ontology_fit as whole percentages, rounded half up from the raw counts in
+    integer maths, so they match the viewer's Math.round(100 * c / d) where a float
+    would not (23/40: floor(57.49999 + 0.5) is 57, the viewer shows 58)."""
+    tc, td = coverage.get("covered_by_cq", 0), coverage.get("denominator", 0)
+    vc, vd = cq_verified_counts(coverage.get("per_cq", []),
+                                coverage.get("duplicate_cqs", []))
+    # fit = 100 * sqrt(tc/td * vc/vd), half up: the largest n with
+    # (2n - 1)^2 <= 40000 * tc*vc / (td*vd). isqrt of the floored quotient is the
+    # floor of the exact square root, so this needs no float.
+    fit = (math.isqrt(40000 * tc * vc // (td * vd)) + 1) // 2 if td and vd else 0
+    return {"terms": pct(tc, td), "cqs": pct(vc, vd), "fit": fit}
