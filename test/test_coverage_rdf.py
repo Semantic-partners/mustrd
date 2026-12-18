@@ -62,7 +62,7 @@ def test_aggregate_measurement_is_a_ratio_computed_on_the_ontology():
 
 def test_per_term_record_has_role_kind_and_per_test_exercise():
     _, g = _build()
-    city = URIRef("https://mustrd.org/coverage/run/test/term/onto.City")
+    city = g.value(predicate=COV["term"], object=URIRef("http://onto.org/City"))
     assert (city, RDF.type, COV.TermCoverage) in g
     assert (city, COV["term"], URIRef("http://onto.org/City")) in g
     assert (city, COV.role, COV.Covered) in g
@@ -76,7 +76,7 @@ def test_per_term_record_has_role_kind_and_per_test_exercise():
 
 def test_structural_term_carries_a_reason():
     _, g = _build()
-    place = URIRef("https://mustrd.org/coverage/run/test/term/onto.Place")
+    place = g.value(predicate=COV["term"], object=URIRef("http://onto.org/Place"))
     assert (place, COV.role, COV.Structural) in g
     reasons = [str(r) for r in g.objects(place, COV.structuralReason)]
     assert any("isLocatedIn" in r for r in reasons)   # domain/range of the used property
@@ -123,21 +123,23 @@ def test_same_local_name_in_two_namespaces_keeps_two_assertions():
         assert list(g.objects(a, COV.outcome)) == [outcome]
 
 
-
 @pytest.mark.parametrize("a, b", [
     ("http://a.org/ns#CQ1", "http://b.org/ns#CQ1"),     # one name, two namespaces
     ("https://ex.org/el/CQ1", "https://ex.org/el#CQ1"),  # `/` against `#`
     ("https://ex.org/cq/", "https://other.org/cq/")])   # trailing slash
 def test_minted_names_keep_apart_iris_that_share_a_tail(a, b):
     assert _local(a) != _local(b)
-    # Readable, and the same every run.
-    assert _local(a).startswith(a.rstrip("/").rsplit("/", 1)[-1].rsplit("#", 1)[-1] + "-")
-    assert _local(a) == _local(a)
+    assert _local(a) == _local(a)                        # the same every run
 
 
-def test_minted_name_is_the_local_name_and_a_hash():
-    assert _local("https://ex.org/el#CQ-01") == "CQ-01-" + \
-        hashlib.sha1(b"https://ex.org/el#CQ-01").hexdigest()[:8]
+def test_minted_name_is_a_sha1_of_the_iri():
+    assert _local("https://ex.org/el#CQ-01") == \
+        hashlib.sha1(b"https://ex.org/el#CQ-01").hexdigest()[:16]
+
+
+def test_a_pair_mints_apart_from_its_parts_joined_differently():
+    # Joined with a slash, both pairs would read a/b/c.
+    assert _local("a/b", "c") != _local("a", "b/c")
 
 
 def test_one_cq_linking_two_specs_of_one_name_keeps_two_assertions():

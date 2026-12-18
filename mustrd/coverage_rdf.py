@@ -10,13 +10,11 @@ The vocabulary is `mustrd/model/coverage-ontology.ttl`.
 """
 import hashlib
 import os
-import re
 
 from rdflib import Graph, URIRef, Literal, RDF, RDFS, OWL, XSD
 from rdflib.namespace import SKOS
 
 from mustrd.namespace import MUST, CQ, COV, DQV, PROV
-from mustrd.ontology import slug
 from mustrd.cq import ontology_fit
 
 _BASE = "https://mustrd.org/coverage/"
@@ -34,16 +32,12 @@ def _relpath(p):
         return str(p).replace(os.sep, "/")
 
 
-def _local(iri) -> str:
-    """A readable, unique, stable path segment for minting an IRI from `iri`: its
-    local name, slugged, then 8 hex digits of the SHA-1 of the whole IRI
-    (.../element#CQ-01 -> CQ-01-3f2a9c1e). The name is for people; the hash keeps
-    apart what the name alone would merge: one name in two namespaces, `/` against
-    `#`, a trailing slash."""
-    text = str(iri)
-    name = next((part for part in reversed(re.split("[/#]", text)) if part), "")
-    digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
-    return f"{slug(name)}-{digest}" if name else digest
+def _local(*iris) -> str:
+    """The path segment for an IRI minted from `iris`: 16 hex digits of the SHA-1 of
+    them, joined by spaces. Not meant to be read: every minted node links to the IRIs
+    it is about (cov:term, cov:test, cov:onCompetencyQuestion, ...)."""
+    text = " ".join(str(i) for i in iris)
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
 def _run_provenance(g, run, prov):
@@ -121,7 +115,7 @@ def _add_measurements(g, run, run_slug, subjects, coverage):
 def _add_term_records(g, run, run_slug, coverage):
     has_cq = coverage.get("has_cq")
     for rec in coverage.get("term_records", []):
-        tc = URIRef(f"{_BASE}run/{run_slug}/term/{rec['slug']}")
+        tc = URIRef(f"{_BASE}run/{run_slug}/term/{_local(rec['iri'])}")
         g.add((tc, RDF.type, COV.TermCoverage))
         g.add((tc, COV["term"], URIRef(rec["iri"])))   # COV.term is Namespace.term()
         g.add((tc, COV.kind, Literal(rec["kind"])))
@@ -212,7 +206,7 @@ def _add_cq_assertions(g, run, cq, tests, term_ontology, ont_uris):
             continue
         spec = URIRef(t["uri"])
         g.add((cq, CQ.cqSpec, spec))
-        a = URIRef(f"{run}/assertion/{_local(cq)}/{_local(t['uri'])}")
+        a = URIRef(f"{run}/assertion/{_local(cq, t['uri'])}")
         g.add((a, RDF.type, COV.Assertion))
         g.add((a, COV.onCompetencyQuestion, cq))
         g.add((a, COV.onTest, spec))
